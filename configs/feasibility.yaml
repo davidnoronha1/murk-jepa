@@ -1,0 +1,13 @@
+data_root: data/raw/sealoc
+sites: null
+size: 224
+batch: 16
+max_per_visit: null
+backbone: vit_base_patch14_dinov2.lvd142m
+pretrained: true
+synthetic: false
+synthetic_sites: 2
+synthetic_visits: 3
+synthetic_frames: 16
+seed: 0
+out: results/feasibility

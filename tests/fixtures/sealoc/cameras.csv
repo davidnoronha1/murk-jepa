@@ -1,0 +1,9 @@
+camera_id,image_label,meta,camera_sensor_id,camera_group_id,master_camera_id
+1,frame1,"{'altitude': 2.5, 'backscatter': 0.031}",1,1,
+2,frame2,"{'altitude': 2.5, 'backscatter': 0.031}",1,1,
+3,frame3,"{'altitude': 2.5, 'backscatter': 0.031}",1,2,
+4,frame4,"{'altitude': 2.5, 'backscatter': 0.031}",1,2,
+5,frame5,"{'altitude': 2.5, 'backscatter': 0.031}",1,3,
+6,frame6,"{'altitude': 2.5, 'backscatter': 0.031}",1,4,
+7,frame7,"{'altitude': 2.5, 'backscatter': 0.031}",2,1,1
+8,frame8,"{'altitude': 2.5, 'backscatter': 0.031}",1,1,

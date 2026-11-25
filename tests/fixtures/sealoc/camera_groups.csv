@@ -1,0 +1,5 @@
+camera_group_id,camera_group_label,meta
+1,reef_2010,"{'reference_site': 'reef', 'year': 2010}"
+2,reef_2012,"{'reference_site': 'reef', 'year': 2012}"
+3,bank_2011,"{'reference_site': 'bank', 'year': 2011}"
+4,bank_2013,"{'reference_site': 'bank', 'year': 2013}"

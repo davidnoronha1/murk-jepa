@@ -1,0 +1,8 @@
+camera_id,camera_pose_type,timestamp,longitude,latitude,height,yaw,pitch,roll
+1,sfm_registered,2010-01-01T00:00:01+00:00,120,-30,3,90,0,0
+2,sfm_registered,2010-01-01T00:00:02+00:00,120.0001,-30,5,0,0,0
+3,sfm_registered,2012-01-01T00:00:03+00:00,120.000005,-30,3,0,0,0
+4,sfm_registered,2012-01-01T00:00:04+00:00,120.0002,-29.9999,5,0,0,0
+5,sfm_registered,2011-01-01T00:00:05+00:00,15,40,1,0,0,0
+6,sfm_registered,2013-01-01T00:00:06+00:00,15,40,1,0,0,0
+7,sfm_registered,2010-01-01T00:00:07+00:00,120,-30,3,0,0,0
