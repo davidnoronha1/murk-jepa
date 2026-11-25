@@ -57,8 +57,42 @@ class TimmGlobal:
         return F.normalize(z.float(), dim=-1).cpu().numpy()
 
 
+class CheckpointEncoder:
+    needs_fit = False
+
+    def __init__(self, name, device):
+        from murkjepa.train import make_encoder
+
+        self.name = name
+        self.device = torch.device(device)
+        with open(name.removeprefix("ckpt:"), "rb") as f:
+            digest = hashlib.sha256()
+            for block in iter(lambda: f.read(1024 * 1024), b""):
+                digest.update(block)
+            self._key = digest.hexdigest()
+            f.seek(0)
+            state = torch.load(f, map_location="cpu", weights_only=True)
+        self.model = make_encoder(state["config"])
+        self.model.load_state_dict(state["encoder"])
+        self.model.to(device).eval()
+
+    def fit(self, batches):
+        return None
+
+    def state_key(self):
+        return self._key
+
+    @torch.inference_mode()
+    def __call__(self, x):
+        with torch.autocast(self.device.type, dtype=torch.float16):
+            z = self.model(x.to(self.device, non_blocking=True))
+        return F.normalize(z.float(), dim=-1).cpu().numpy()
+
+
 def get_extractor(name: str, device, **kw):
     """``dinov2_cls`` -> DINOv2 ViT-B CLS; ``anyloc`` -> AnyLoc (see eval/anyloc.py); else a timm model name."""
+    if name.startswith("ckpt:"):
+        return CheckpointEncoder(name, device)
     if name == "dinov2_cls":
         return TimmGlobal("vit_base_patch14_dinov2.lvd142m", device, **kw)
     if name == "anyloc":

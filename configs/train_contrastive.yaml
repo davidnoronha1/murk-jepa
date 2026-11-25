@@ -1,0 +1,2 @@
+method: contrastive
+out: runs/train_contrastive
