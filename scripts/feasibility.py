@@ -5,20 +5,20 @@ import hashlib
 import json
 import os
 from collections import defaultdict
+from functools import cached_property
+from itertools import repeat
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import torch
 import yaml
+from torch.utils.data import DataLoader
 
 os.environ.setdefault("HF_HOME", "data/cache/hf")
-import timm
 
+from murkjepa.data.image_cache import CachedImages, build_image_cache
 from murkjepa.data.positives import footprint_positives, pose_positives
 from murkjepa.data.sealoc import SealocDataset
 from murkjepa.data.synthetic import SyntheticPlaceDataset
@@ -47,6 +47,9 @@ def arguments():
         defaults.update(yaml.safe_load(config.read_text()) or {})
     parser.add_argument("--data-root", type=Path)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--cache-dir", type=Path, help="Resized image cache (default: OUT/cache)")
+    parser.add_argument("--num-workers", type=int, default=8,
+                        help="Image decoding and degradation workers (default: 8, 0 for serial)")
     parser.add_argument("--sites", nargs="+")
     for key in ("size", "batch", "max-per-visit", "synthetic-sites", "synthetic-visits",
                 "synthetic-frames", "seed"):
@@ -59,6 +62,8 @@ def arguments():
     args = parser.parse_args()
     if min(args.size, args.batch) < 1 or (args.max_per_visit is not None and args.max_per_visit < 1):
         parser.error("size, batch and max-per-visit must be positive")
+    if args.num_workers < 0:
+        parser.error("num-workers must be nonnegative")
     return args
 
 
@@ -93,10 +98,75 @@ def frame_info(ds, indices):
     return identities
 
 
+class QueryImages(CachedImages):
+    def __init__(self, frames, frame_keys, altitudes, seed):
+        super().__init__(frames)
+        self.frame_keys = frame_keys
+        self.altitudes = altitudes
+        self.seed = seed
+
+    def __getitem__(self, item):
+        pos, severity = item
+        image = super().__getitem__(pos)
+        if severity == 0:
+            return image
+        seed = int.from_bytes(hashlib.sha256(json.dumps(
+            [self.seed, self.frame_keys[pos], severity]).encode()).digest()[:8], "big")
+        params = params_for_severity(severity, np.random.default_rng(seed))
+        altitude = self.altitudes[pos]
+        depth = (image.new_full(image.shape[-2:], altitude)
+                 if altitude is not None and np.isfinite(altitude) else None)
+        return degrade(image, params, depth, seed)
+
+
+class VisitSampler:
+    """Send severity with each position so persistent workers see every change."""
+
+    def __init__(self, length):
+        self.length = length
+        self.severity = 0
+
+    def __iter__(self):
+        return zip(range(self.length), repeat(self.severity))
+
+    def __len__(self):
+        return self.length
+
+
+class VisitBatches:
+    def __init__(self, ds, indices, identities, args):
+        self.ds = ds
+        self.indices = indices
+        self.identities = identities
+        self.args = args
+        self.sampler = VisitSampler(len(indices))
+
+    @cached_property
+    def loader(self):
+        # A visit with all features on disk never needs to open its pixel cache.
+        args = self.args
+        frames = build_image_cache(self.ds, self.indices, args.size,
+                                   args.cache_dir or args.out / "cache", args.num_workers)
+        keys = ([identity[0] for identity in self.identities]
+                if isinstance(self.ds, SealocDataset) else self.identities)
+        images = QueryImages(frames, keys, [self.ds.altitude(i) for i in self.indices], args.seed)
+        workers = min(args.num_workers, (len(images) + args.batch - 1) // args.batch)
+        return DataLoader(images, sampler=self.sampler, batch_size=args.batch, num_workers=workers,
+                          multiprocessing_context="forkserver" if workers else None,
+                          persistent_workers=workers > 0, pin_memory=True)
+
+    def batches(self, severity):
+        self.sampler.severity = severity
+        return iter(self.loader)
+
+
 @torch.inference_mode()
-def features(ds, indices, identities, severity, model, args, device):
+def features(visit, severity, model, args, device):
+    import timm
+
     signature = (1, args.backbone, timm.__version__, args.pretrained, args.seed, args.size,
-                 str(device), args.synthetic, args.synthetic_frames, args.synthetic_visits, severity, identities)
+                 str(device), args.synthetic, args.synthetic_frames, args.synthetic_visits, severity,
+                 visit.identities)
     key = hashlib.sha256(json.dumps(signature).encode()).hexdigest()
     cache = args.out / "features" / f"{key}.npy"
     if cache.exists():
@@ -104,22 +174,8 @@ def features(ds, indices, identities, severity, model, args, device):
     cfg = model.pretrained_cfg
     mean, std = [torch.tensor(cfg[k], device=device).reshape(3, 1, 1) for k in ("mean", "std")]
     batches = []
-    for start in range(0, len(indices), args.batch):
-        images = []
-        for pos in range(start, min(start + args.batch, len(indices))):
-            i = indices[pos]
-            image = ds.image(i)
-            if severity:
-                frame_key = identities[pos][0] if isinstance(ds, SealocDataset) else identities[pos]
-                seed = int.from_bytes(hashlib.sha256(json.dumps(
-                    [args.seed, frame_key, severity]).encode()).digest()[:8], "big")
-                params = params_for_severity(severity, np.random.default_rng(seed))
-                altitude = ds.altitude(i)
-                depth = (image.new_full(image.shape[-2:], altitude)
-                         if altitude is not None and np.isfinite(altitude) else None)
-                image = degrade(image, params, depth, seed)
-            images.append(image)
-        inputs = (torch.stack(images).to(device) - mean) / std
+    for images in visit.batches(severity):
+        inputs = (images.to(device, non_blocking=True) - mean) / std
         with torch.autocast(device.type, enabled=device.type == "cuda", dtype=torch.float16):
             output = model(inputs)
         batches.append(torch.nn.functional.normalize(output.float(), dim=1).cpu().numpy())
@@ -137,13 +193,14 @@ def evaluate(ds, groups, model, args, device):
         db_idx, clean = [], []
         for indices in visits:
             identities = frame_info(ds, indices)
-            vectors = features(ds, indices, identities, 0, model, args, device)
+            visit = VisitBatches(ds, indices, identities, args)
+            vectors = features(visit, 0, model, args, device)
             if db_idx:
                 database = np.concatenate(clean)
                 labels = {"footprint_iou_0.1": footprint_positives(ds, indices, db_idx),
                           "pose_5m": pose_positives(ds, indices, db_idx, max_dist=5, max_yaw_deg=180)}
                 for severity in range(6):
-                    query = (features(ds, indices, identities, severity, model, args, device)
+                    query = (features(visit, severity, model, args, device)
                              if severity else vectors)
                     for criterion, positives in labels.items():
                         scores = recall_at_k(query, database, positives, ks)
@@ -162,6 +219,15 @@ def evaluate(ds, groups, model, args, device):
 
 
 def main():
+    import multiprocessing
+    import matplotlib
+    import timm
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    # Import CPU decoding dependencies once in the clean worker parent.
+    multiprocessing.set_forkserver_preload(["murkjepa.data.sealoc"])
     args = arguments()
     args.out = Path(args.out)
     (args.out / "features").mkdir(parents=True, exist_ok=True)
