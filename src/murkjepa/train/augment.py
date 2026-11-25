@@ -12,7 +12,7 @@ class ViewAugment:
         self.murk = MurkAugment(severity_range)
         self.seed = seed
 
-    def __call__(self, image, epoch, index, view):
+    def _clean_crop(self, image, epoch, index, view):
         rng = np.random.default_rng([self.seed, epoch, index, view])
         h, w = image.shape[-2:]
         # Sample crop area uniformly, preserving the source aspect ratio.
@@ -23,4 +23,14 @@ class ViewAugment:
         crop = crop.rot90(int(rng.integers(4)), (-2, -1))
         if rng.integers(2):
             crop = crop.flip([-1])
+        return crop, rng
+
+    def __call__(self, image, epoch, index, view):
+        crop, rng = self._clean_crop(image, epoch, index, view)
         return self.murk(crop, seed=int(rng.integers(2**63 - 1)))
+
+    def distill_pair(self, image, epoch, index, clean_prob):
+        clean, rng = self._clean_crop(image, epoch, index, 0)
+        student = clean if rng.random() < clean_prob else self.murk(
+            clean, seed=int(rng.integers(2**63 - 1)))
+        return student, clean

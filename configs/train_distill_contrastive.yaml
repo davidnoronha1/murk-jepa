@@ -1,0 +1,8 @@
+method: distill_contrastive
+out: runs/train_distill_contrastive
+teacher: vit_base_patch14_dinov2.lvd142m
+teacher_pretrained: true
+teacher_size: 224
+student_clean_prob: 0.2
+temperature: 0.07
+learnable_temperature: false

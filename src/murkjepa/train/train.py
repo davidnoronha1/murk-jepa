@@ -23,6 +23,7 @@ from murkjepa.models import GRUPredictor, InfoNCE, JEPA, MLPPredictor
 
 from . import make_encoder
 from .datasets import TrainExamples, ValidationImages, source
+from .distill import DEFAULTS as DISTILL_DEFAULTS, Distillation
 
 
 def load_config(path, overrides=()):
@@ -32,6 +33,8 @@ def load_config(path, overrides=()):
     for override in overrides:
         key, value = override.split("=", 1)
         values[key] = yaml.safe_load(value)
+    if values.get("method", config["method"]) in ("distill_jepa", "distill_contrastive"):
+        config.update(DISTILL_DEFAULTS, pred_weight=1., reg_weight=0.)
     unknown = values.keys() - config.keys()
     if unknown:
         raise ValueError(f"Unknown config keys: {sorted(unknown)}")
@@ -59,6 +62,8 @@ class Triplet(nn.Module):
 
 def objective(c, encoder):
     method = c["method"]
+    if method in ("distill_jepa", "distill_contrastive"):
+        return Distillation(encoder, {**DISTILL_DEFAULTS, **c})
     if method == "contrastive":
         return InfoNCE(encoder)
     if method == "triplet":
@@ -111,24 +116,38 @@ class Validation:
         self.loader = loader(images, batches, c)
 
     @torch.inference_mode()
-    def score(self, encoder, device):
+    def score(self, encoder, device, predictor=None):
         encoder.eval()
         vectors = {}
+        predicted = {}
         for key, images in zip(self.layout, self.loader):
             with torch.autocast(device.type, dtype=torch.float16, enabled=device.type == "cuda"):
                 z = encoder(images.to(device, non_blocking=True))
+                if predictor is not None:
+                    p = predictor(z)
+                    predicted.setdefault(key, []).append(F.normalize(p.float()).cpu().numpy())
             vectors.setdefault(key, []).append(F.normalize(z.float()).cpu().numpy())
+        metrics = self._metrics(vectors)
+        if predicted:
+            metrics.update(self._metrics(predicted, predicted_space=True))
+        encoder.train()
+        return metrics
+
+    def _metrics(self, vectors, predicted_space=False):
         vectors = {key: np.concatenate(parts) for key, parts in vectors.items()}
         metrics = {}
+        ks = (1,) if predicted_space else (1, 5)
+        prefix = "val_pred" if predicted_space else "val"
         for severity, label in [(0, "clean"), (5, "murk")]:
-            pairs = [recall_at_k(vectors[q, severity], vectors[d, 0], pos, (1, 5))
+            pairs = [recall_at_k(vectors[q, severity], vectors[d, 0], pos, ks)
                      for q, d, pos in self.pairs]
-            for k in (1, 5):
-                metrics[f"val_{label}_r{k}"] = np.mean([p[k] for p in pairs]).item()
+            for k in ks:
+                metrics[f"{prefix}_{label}_r{k}"] = np.mean([p[k] for p in pairs]).item()
+        if predicted_space:
+            return metrics
         clean = np.concatenate([v for (_, s), v in vectors.items() if s == 0])
         metrics["val_eff_rank"] = collapse_stats(torch.from_numpy(clean))["eff_rank"]
         metrics["val_score"] = (metrics["val_clean_r1"] + metrics["val_murk_r1"]) / 2
-        encoder.train()
         return metrics
 
 
@@ -159,11 +178,15 @@ def train(c):
     optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad),
                                   lr=c["lr"], weight_decay=c["weight_decay"])
     start, gpu_seconds, streak, best = 0, 0., 0, -math.inf
+    distill = isinstance(model, Distillation)
+    teacher_seconds = 0.
+    if distill:
+        teacher_params = sum(p.numel() for p in model.teacher.parameters())
     if c["resume"]:
         ck = torch.load(last, weights_only=True, map_location="cpu")
         mutable = {"steps", "num_workers", "out", "cache_dir", "resume", "device", "log_every"}
         old_config = ck["config"]
-        if not isinstance(model, JEPA):
+        if not isinstance(model, (JEPA, Distillation)):
             mutable.update(("reg_weight", "pred_loss", "pred_weight"))
         elif "pred_loss" not in old_config:
             old_config.update(pred_loss="smooth_l1_legacy", pred_weight=1.0)
@@ -172,6 +195,8 @@ def train(c):
         model.load_state_dict(ck["model"])
         optimizer.load_state_dict(ck["optimizer"])
         start, gpu_seconds, streak, best = (ck[k] for k in ("step", "gpu_seconds", "streak", "best"))
+        if distill:
+            teacher_seconds = ck["teacher_gpu_seconds"]
         torch.set_rng_state(ck["rng"])
         if cuda and ck["cuda_rng"] is not None:
             torch.cuda.set_rng_state(ck["cuda_rng"], device)
@@ -191,6 +216,10 @@ def train(c):
     fields = ("step epoch samples_seen gpu_seconds lr loss pred_loss reg_loss std_mean std_min "
               "pred_loss_raw reg_loss_raw pred_reg_ratio wall_seconds_per_step data_wait_seconds_per_step "
               "eff_rank val_clean_r1 val_clean_r5 val_murk_r1 val_murk_r5 val_eff_rank val_score").split()
+    if distill:
+        fields.extend(("teacher_gpu_seconds", "teacher_params"))
+    if c["method"] == "distill_jepa":
+        fields.extend(("val_pred_clean_r1", "val_pred_murk_r1"))
     if start and csv_path.exists():
         with csv_path.open() as f:
             reader = csv.DictReader(f)
@@ -240,6 +269,9 @@ def train(c):
                 end.record(torch.cuda.current_stream(device))
                 end.synchronize()
                 gpu_seconds += begin.elapsed_time(end) / 1000
+            if distill:
+                teacher_seconds += metrics["teacher_gpu_seconds"]
+                metrics.update(teacher_gpu_seconds=teacher_seconds, teacher_params=teacher_params)
             evaluate = step % c["eval_every"] == 0 or step == c["steps"]
             if not evaluate and step % c["log_every"]:
                 continue
@@ -251,7 +283,8 @@ def train(c):
             metrics.update(step=step, epoch=(step-1)//sampler.per_epoch, samples_seen=step*c["batch"],
                            gpu_seconds=gpu_seconds, lr=lr)
             if evaluate:
-                metrics.update(validation.score(encoder, device))
+                predictor = model.predictor if c["method"] == "distill_jepa" else None
+                metrics.update(validation.score(encoder, device, predictor))
                 streak = streak + 1 if metrics["val_eff_rank"] < 2 else 0
                 if streak == 3:
                     message = "Validation effective rank below 2 for three consecutive evaluations"
@@ -275,6 +308,9 @@ def train(c):
                              cuda_rng=torch.cuda.get_rng_state(device) if cuda else None,
                              model=model.state_dict(), optimizer=optimizer.state_dict(),
                              encoder=encoder.state_dict())
+                if distill:
+                    state.update(predictor=model.predictor.state_dict(), teacher_dim=model.teacher_dim,
+                                 teacher_gpu_seconds=teacher_seconds)
                 if improved:
                     save(out / "best.pt", state)
                 save(last, state)

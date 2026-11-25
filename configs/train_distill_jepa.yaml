@@ -1,0 +1,9 @@
+method: distill_jepa
+out: runs/train_distill_jepa
+teacher: vit_base_patch14_dinov2.lvd142m
+teacher_pretrained: true
+teacher_size: 224
+student_clean_prob: 0.2
+predictor_hidden: 1024
+pred_weight: 1.0
+reg_weight: 0.0

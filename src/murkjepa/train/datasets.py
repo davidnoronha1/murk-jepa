@@ -79,6 +79,10 @@ class TrainExamples(Dataset):
         self.frames = Frames(ds, c)
         self.augment = ViewAugment(c["size"], c["severity_range"], c["seed"])
         self.method = c["method"]
+        if self.method in ("distill_jepa", "distill_contrastive"):
+            self.clean_prob = c.get("student_clean_prob", 0.2)
+            if not 0 <= self.clean_prob <= 1:
+                raise ValueError("student_clean_prob must be in [0, 1]")
         self.indices = range(len(ds))
         if self.method == "temporal":
             self.windows = TemporalWindows(ds, self.indices, c["T"], c["k"]).windows
@@ -139,6 +143,8 @@ class TrainExamples(Dataset):
             return (view(i, 0), view(rng.choice(self.positives[i]), 1),
                     torch.stack([view(j, v+2) for v, j in enumerate(negatives)]))
         image = self.frames[i]
+        if self.method in ("distill_jepa", "distill_contrastive"):
+            return self.augment.distill_pair(image, epoch, index, self.clean_prob)
         return tuple(self.augment(image, epoch, index, v) for v in range(2))
 
 

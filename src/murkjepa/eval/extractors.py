@@ -65,7 +65,8 @@ class CheckpointEncoder:
 
         self.name = name
         self.device = torch.device(device)
-        with open(name.removeprefix("ckpt:"), "rb") as f:
+        kind, path = name.split(":", 1)
+        with open(path, "rb") as f:
             digest = hashlib.sha256()
             for block in iter(lambda: f.read(1024 * 1024), b""):
                 digest.update(block)
@@ -74,6 +75,15 @@ class CheckpointEncoder:
             state = torch.load(f, map_location="cpu", weights_only=True)
         self.model = make_encoder(state["config"])
         self.model.load_state_dict(state["encoder"])
+        if kind == "ckpt_pred":
+            from murkjepa.train.distill import prediction_head
+
+            if "predictor" not in state:
+                raise ValueError("ckpt_pred requires a distillation checkpoint")
+            head = prediction_head(state["config"], state["teacher_dim"])
+            head.load_state_dict(state["predictor"])
+            self.model = torch.nn.Sequential(self.model, head)
+            self._key = f"pred-{self._key}"
         self.model.to(device).eval()
 
     def fit(self, batches):
@@ -91,7 +101,7 @@ class CheckpointEncoder:
 
 def get_extractor(name: str, device, **kw):
     """``dinov2_cls`` -> DINOv2 ViT-B CLS; ``anyloc`` -> AnyLoc (see eval/anyloc.py); else a timm model name."""
-    if name.startswith("ckpt:"):
+    if name.startswith(("ckpt:", "ckpt_pred:")):
         return CheckpointEncoder(name, device)
     if name == "dinov2_cls":
         return TimmGlobal("vit_base_patch14_dinov2.lvd142m", device, **kw)
