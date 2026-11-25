@@ -69,7 +69,8 @@ def test_feasibility_cpu(tmp_path):
     config = tmp_path / "tiny.yaml"
     config.write_text("synthetic_sites: 2\nsynthetic_visits: 3\nsynthetic_frames: 4\n")
     cmd = [sys.executable, str(repo / "scripts/feasibility.py"), "--synthetic", "--config",
-           str(config), "--device", "cpu", "--backbone", "resnet18", "--no-pretrained",
+           str(config), "--device", "cpu", "--protocol", "pooled", "--num-workers", "1",
+           "--backbone", "resnet18", "--no-pretrained",
            "--size", "32", "--batch", "2", "--max-per-visit", "2", "--out", str(tmp_path)]
     env = dict(os.environ, PYTHONPATH=str(repo / "src"), OMP_NUM_THREADS="1",
                OPENBLAS_NUM_THREADS="1", MPLCONFIGDIR=str(tmp_path / "mpl"))

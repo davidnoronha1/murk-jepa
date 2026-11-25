@@ -8,15 +8,13 @@ from collections import defaultdict
 from functools import cached_property
 from itertools import repeat
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
 import torch
 import yaml
 from torch.utils.data import DataLoader
-
-os.environ.setdefault("HF_HOME", "data/cache/hf")
 
 from murkjepa.data.image_cache import CachedImages, build_image_cache
 from murkjepa.data.positives import footprint_positives, pose_positives
@@ -55,7 +53,13 @@ def arguments():
                 "synthetic-frames", "seed"):
         parser.add_argument("--" + key, type=int)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
-    parser.add_argument("--backbone")
+    parser.add_argument("--extractor", "--backbone", dest="extractor")
+    parser.add_argument("--protocol", choices=("pairwise", "pooled"))
+    parser.add_argument("--severities", type=int, nargs="+", choices=range(9))
+    parser.add_argument("--vocab-sites", nargs="+")
+    parser.add_argument("--fit-images", type=int)
+    if "backbone" in defaults:
+        defaults["extractor"] = defaults.pop("backbone")
     parser.add_argument("--synthetic", action="store_true")
     parser.add_argument("--pretrained", action=argparse.BooleanOptionalAction)
     parser.set_defaults(**defaults)
@@ -64,6 +68,13 @@ def arguments():
         parser.error("size, batch and max-per-visit must be positive")
     if args.num_workers < 0:
         parser.error("num-workers must be nonnegative")
+    if args.protocol not in ("pairwise", "pooled"):
+        parser.error("protocol must be pairwise or pooled")
+    if args.fit_images < 1:
+        parser.error("fit-images must be positive")
+    if not args.severities or any(type(s) is not int or s not in range(9) for s in args.severities):
+        parser.error("severities must be integers from 0 to 8")
+    args.severities = sorted(set(args.severities))
     return args
 
 
@@ -71,8 +82,7 @@ def visit_frames(ds, args):
     groups = defaultdict(lambda: defaultdict(list))
     for i in range(len(ds)):
         site = ds.site_id(i)
-        if args.sites is None or site in args.sites:
-            groups[site][ds.survey_id(i)].append(i)
+        groups[site][ds.survey_id(i)].append(i)
     result = {}
     for site, visits in sorted(groups.items()):
         ordered = []
@@ -160,68 +170,171 @@ class VisitBatches:
         return iter(self.loader)
 
 
-@torch.inference_mode()
-def features(visit, severity, model, args, device):
-    import timm
+def digest(*parts):
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
-    signature = (1, args.backbone, timm.__version__, args.pretrained, args.seed, args.size,
-                 str(device), args.synthetic, args.synthetic_frames, args.synthetic_visits, severity,
-                 visit.identities)
-    key = hashlib.sha256(json.dumps(signature).encode()).hexdigest()
+
+def cache_context(args):
+    return (args.size, args.max_per_visit, args.seed, args.synthetic, args.synthetic_frames,
+            args.synthetic_visits, str(args.device))
+
+
+def features(visit, severity, extractor, args, device=None, *, state=None):
+    if extractor is None:
+        # Read-only compatibility with feature-only callers using the original timm cache.
+        import timm
+
+        key = digest(1, args.backbone, timm.__version__, args.pretrained, args.seed,
+                     args.size, str(device), args.synthetic, args.synthetic_frames,
+                     args.synthetic_visits, severity, visit.identities)
+        return np.load(args.out / "features" / f"{key}.npy", mmap_mode="r")
+    if state is None:
+        state = extractor.state_key()
+    first = visit.indices[0]
+    key = digest(state, cache_context(args), visit.ds.site_id(first), visit.ds.survey_id(first),
+                 severity, visit.identities)
     cache = args.out / "features" / f"{key}.npy"
+    if not cache.exists():
+        # A full visit of VLAD vectors can be large. Write batches directly to disk.
+        with TemporaryDirectory(dir=cache.parent) as temp:
+            path = Path(temp) / cache.name
+            offset = 0
+            for images in visit.batches(severity):
+                batch = extractor(images)
+                if offset == 0:
+                    shape = (len(visit.indices), batch.shape[1])
+                    vectors = np.lib.format.open_memmap(path, "w+", batch.dtype, shape)
+                vectors[offset:offset + len(batch)] = batch
+                offset += len(batch)
+            del vectors
+            os.replace(path, cache)
+    return np.load(cache, mmap_mode="r")
+
+
+def fit_vocabulary(ds, groups, site, extractor, base_state, args):
+    sources = args.vocab_sites if args.vocab_sites is not None else set(groups) - {site}
+
+    def database_frames(sites):
+        frames = []
+        for source in sorted(set(sites).intersection(groups)):
+            visits = groups[source]
+            latest = ds.timestamp(visits[-1][0])
+            for visit in visits:
+                if ds.timestamp(visit[0]) < latest:
+                    frames.extend(visit)
+        return frames
+
+    candidates = database_frames(sources)
+    if not candidates:
+        print(f"Warning: no vocabulary database images available from {sorted(sources)}. "
+              f"Fitting on clean database images from evaluated site {site}.")
+        candidates = database_frames([site])
+    rng = np.random.default_rng(args.seed)
+    indices = sorted(rng.choice(candidates, min(args.fit_images, len(candidates)),
+                                replace=False).tolist())
+    identities = frame_info(ds, indices)
+    key = digest(base_state, cache_context(args), identities)
+    cache = args.out / "vocab" / f"{key}.pt"
     if cache.exists():
-        return np.load(cache)
-    cfg = model.pretrained_cfg
-    mean, std = [torch.tensor(cfg[k], device=device).reshape(3, 1, 1) for k in ("mean", "std")]
-    batches = []
-    for images in visit.batches(severity):
-        inputs = (images.to(device, non_blocking=True) - mean) / std
-        with torch.autocast(device.type, enabled=device.type == "cuda", dtype=torch.float16):
-            output = model(inputs)
-        batches.append(torch.nn.functional.normalize(output.float(), dim=1).cpu().numpy())
-    vectors = np.concatenate(batches)
-    with NamedTemporaryFile(dir=cache.parent, delete=False) as tmp:
-        np.save(tmp, vectors)
-    os.replace(tmp.name, cache)
-    return vectors
+        extractor.load_vocab(cache)
+        return
+    batches = VisitBatches(ds, indices, identities, args)
+    extractor.fit(batches.batches(0))
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=cache.parent) as temp:
+        path = Path(temp) / cache.name
+        extractor.save_vocab(path)
+        os.replace(path, cache)
 
 
-def evaluate(ds, groups, model, args, device):
-    totals = defaultdict(lambda: np.zeros(5, dtype=np.int64))
-    ks = (1, 5, 10)
-    for site, visits in groups.items():
-        db_idx, clean = [], []
-        for indices in visits:
-            identities = frame_info(ds, indices)
-            visit = VisitBatches(ds, indices, identities, args)
-            vectors = features(visit, 0, model, args, device)
-            if db_idx:
-                database = np.concatenate(clean)
-                labels = {"footprint_iou_0.1": footprint_positives(ds, indices, db_idx),
-                          "pose_5m": pose_positives(ds, indices, db_idx, max_dist=5, max_yaw_deg=180)}
-                for severity in range(6):
-                    query = (features(visit, severity, model, args, device)
-                             if severity else vectors)
-                    for criterion, positives in labels.items():
-                        scores = recall_at_k(query, database, positives, ks)
-                        valid = scores["n_valid"]
-                        counts = [len(query), valid, *(round(valid * scores[k]) for k in ks)]
-                        for scope in (site, "overall"):
-                            totals[scope, severity, criterion] += counts
-            db_idx.extend(indices)
-            clean.append(vectors)
+KS = (1, 5, 10)
+RECALL = [f"recall@{k}" for k in KS]
+
+
+def comparisons(ds, query, history, protocol):
+    start = ds.timestamp(query[0])
+    databases = [(ds.survey_id(idx[0]), idx, vec) for idx, vec in history
+                 if ds.timestamp(idx[0]) < start]
+    if protocol == "pooled" and len(databases) > 1:
+        names, indices, vectors = zip(*databases)
+        databases = [("+".join(names), [i for idx in indices for i in idx],
+                      np.concatenate(vectors))]
+    for name, indices, vectors in databases:
+        labels = {"footprint_iou_0.1": footprint_positives(ds, query, indices),
+                  "pose_5m": pose_positives(ds, query, indices, max_dist=5, max_yaw_deg=180)}
+        yield name, vectors, labels
+
+
+def evaluate(ds, groups, extractor, args):
     rows = []
-    for (site, severity, criterion), (n, valid, *hits) in sorted(totals.items()):
-        rows.append(dict(site=site, severity=severity, criterion=criterion, n_queries=n,
-                         n_valid=valid, **{f"recall@{k}": h / valid if valid else None
-                                          for k, h in zip(ks, hits)}))
+    needs_fit, base_state = extractor.needs_fit, extractor.state_key()
+    for site, visits in groups.items():
+        if args.sites is not None and site not in args.sites:
+            continue
+        if ds.timestamp(visits[0][0]) == ds.timestamp(visits[-1][0]):
+            continue
+        if needs_fit:
+            fit_vocabulary(ds, groups, site, extractor, base_state, args)
+        state = extractor.state_key()
+        history = []
+        for indices in visits:
+            visit = VisitBatches(ds, indices, frame_info(ds, indices), args)
+            clean = features(visit, 0, extractor, args, state=state)
+            targets = list(comparisons(ds, indices, history, args.protocol))
+            history.append((indices, clean))
+            if not targets:
+                continue
+            for severity in args.severities:
+                query = features(visit, severity, extractor, args, state=state) if severity else clean
+                for name, database, labels in targets:
+                    for criterion, positives in labels.items():
+                        scores = recall_at_k(query, database, positives, KS)
+                        valid = scores["n_valid"]
+                        rows.append(dict(site=site, query_visit=ds.survey_id(indices[0]),
+                                         db_visit=name, severity=severity, criterion=criterion,
+                                         n_queries=len(query), n_valid=valid,
+                                         **{f"recall@{k}": scores[k] if valid else np.nan
+                                            for k in KS}))
+    if not rows:
+        raise SystemExit("Need indexed images from at least two chronological visits at a selected site.")
     return pd.DataFrame(rows)
+
+
+def summarize(pairs, protocol):
+    data = pd.concat([pairs, pairs.assign(site="overall")], ignore_index=True)
+    keys = ["site", "severity", "criterion"]
+    groups = data.groupby(keys)
+    counts = groups[["n_queries", "n_valid"]].sum()
+    if protocol == "pairwise":
+        means = groups[RECALL].mean()
+    else:
+        hits = data[RECALL].mul(data.n_valid, axis=0)
+        means = data.assign(**hits).groupby(keys)[RECALL].sum().div(
+            counts.n_valid.replace(0, np.nan), axis=0)
+    return counts.join(means).reset_index()
+
+
+def write_table(pairs, report, path):
+    lines = ["# Retrieval on clean queries (severity 0)"]
+    clean = pd.concat([pairs, report.assign(query_visit="Mean", db_visit="—")])
+    clean = clean[clean.severity == 0]
+    for criterion, group in clean.groupby("criterion"):
+        lines.extend(["", f"## {criterion}", "",
+                      "| Site | Query visit | Database visit | Valid | R@1 (%) | R@5 (%) | R@10 (%) |",
+                      "| --- | --- | --- | ---: | ---: | ---: | ---: |"])
+        for site in [*pairs.site.unique(), "overall"]:
+            for row in group[group.site == site].to_dict("records"):
+                values = [site, row["query_visit"], row["db_visit"], row["n_valid"]]
+                values.extend(f"{row[k] * 100:.1f}" if pd.notna(row[k]) else "—" for k in RECALL)
+                lines.append("| " + " | ".join(map(str, values)) + " |")
+    if clean.empty:
+        lines.extend(["", "Severity 0 was not evaluated."])
+    path.write_text("\n".join(lines) + "\n")
 
 
 def main():
     import multiprocessing
     import matplotlib
-    import timm
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -234,23 +347,26 @@ def main():
     torch.manual_seed(args.seed)
     ds = (SyntheticSurvey(args.synthetic_sites, args.synthetic_visits, args.synthetic_frames,
                           args.size, args.seed) if args.synthetic else
-          SealocDataset(args.data_root, args.sites, size=args.size, cache_dir=args.out / "cache"))
+          SealocDataset(args.data_root, size=args.size, cache_dir=args.out / "cache"))
     groups = visit_frames(ds, args)
-    if not any(len(visits) >= 2 for visits in groups.values()):
-        raise SystemExit("Need indexed images from at least two visits at the same selected site.")
-    device = torch.device(args.device)
-    model = timm.create_model(args.backbone, pretrained=args.pretrained, num_classes=0)
-    if hasattr(model, "set_input_size"):
-        model.set_input_size(img_size=args.size)
-    model.to(device).eval()
-    report = evaluate(ds, groups, model, args, device)
+    if not args.synthetic and args.pretrained:
+        os.environ.setdefault("HF_HOME", "data/cache/hf")
+    from murkjepa.eval.extractors import get_extractor
+
+    options = {"seed": args.seed} if args.extractor == "anyloc" else {}
+    extractor = get_extractor(args.extractor, args.device, pretrained=args.pretrained,
+                              size=args.size, **options)
+    pairs = evaluate(ds, groups, extractor, args)
+    report = summarize(pairs, args.protocol)
+    pairs.to_csv(args.out / "recall_pairs.csv", index=False)
+    write_table(pairs, report, args.out / "recall_pairs_table.md")
     report.to_csv(args.out / "recall.csv", index=False)
     report.to_json(args.out / "recall.json", orient="records", indent=2, double_precision=15)
     fig, ax = plt.subplots()
     for criterion, rows in report[report.site == "overall"].groupby("criterion"):
         ax.plot(rows.severity, rows["recall@1"], marker="o", label=criterion)
     ax.set(xlabel="Query degradation severity", ylabel="Overall recall@1", ylim=(-0.02, 1.02),
-           xticks=range(6))
+           xticks=args.severities)
     ax.legend()
     fig.tight_layout()
     fig.savefig(args.out / "recall_at_1.png")

@@ -3,7 +3,11 @@ sites: null
 size: 224
 batch: 16
 max_per_visit: null
-backbone: vit_base_patch14_dinov2.lvd142m
+extractor: dinov2_cls
+protocol: pairwise
+severities: [0, 1, 2, 3, 4, 5]
+fit_images: 3000
+vocab_sites: null
 pretrained: true
 synthetic: false
 synthetic_sites: 2

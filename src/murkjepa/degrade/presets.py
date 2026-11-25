@@ -31,12 +31,25 @@ class DegradeParams:
 def params_for_severity(severity: int, rng: np.random.Generator,
                         held_out: bool = False) -> DegradeParams:
     """Sample an ordered bucket. Held-out attenuation extends beyond all train buckets."""
-    if severity not in range(6):
-        raise ValueError("severity must be an integer from 0 to 5")
+    if severity not in range(9):
+        raise ValueError("severity must be an integer from 0 to 8")
     if severity == 0:
         return DegradeParams()
     level = severity + rng.uniform(-0.12, 0.12)
     strength = level + (5 if held_out else 0)
+    if severity > 5:
+        extra = level - 5
+        # Fit the new train buckets between legacy train (<=5.12) and held-out
+        # (>=5.88). New held-out buckets continue above the legacy maximum.
+        strength = (10 + extra if held_out else 5 + 0.25 * extra)
+        return DegradeParams(
+            beta=(0.155 * strength, 0.12 * strength, 0.103 * strength),
+            backscatter=(0.36 + 0.025 * extra, 0.42 + 0.018 * extra, 0.44 + 0.016 * extra),
+            particle_density=0.0006 + 0.00035 * extra, particle_size=0.95 + 0.10 * extra,
+            forward_scatter_sigma=0.37 + 0.28 * extra,
+            light_falloff=0.06 + 0.055 * extra, vignette=0.035 + 0.025 * extra,
+            exposure=0.92 - 0.17 * extra, wb_gain=(1 - 0.004 * level, 1., 1 + 0.002 * level),
+        )
     return DegradeParams(
         beta=(0.155 * strength, 0.12 * strength, 0.103 * strength),
         backscatter=(0.36, 0.42, 0.44),
@@ -75,8 +88,8 @@ class MurkAugment:
 
     def __init__(self, severity_range: tuple[int, int] = (0, 5), held_out: bool = False):
         low, high = severity_range
-        if not 0 <= low <= high <= 5:
-            raise ValueError("severity_range must lie within [0, 5]")
+        if not 0 <= low <= high <= 8:
+            raise ValueError("severity_range must lie within [0, 8]")
         self.severity_range = severity_range
         self.held_out = held_out
 

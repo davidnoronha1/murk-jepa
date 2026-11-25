@@ -3,7 +3,7 @@
 Conventions: images are float32 torch tensors (C=3,H,W) or (B,3,H,W) in [0,1], RGB. Embeddings are (B,D) float, L2-normalised for retrieval. All randomness takes an explicit `torch.Generator` or int seed.
 
 ## murkjepa.degrade
-- `presets.params_for_severity(severity: int, rng: np.random.Generator, held_out: bool=False) -> DegradeParams` (severity 0..5; 0 = identity; held_out samples from a disjoint parameter range for extrapolation tests)
+- `presets.params_for_severity(severity: int, rng: np.random.Generator, held_out: bool=False) -> DegradeParams` (severity 0..8, 0-5 frozen bit-exact, 6-8 heavy/extreme; 0 = identity; held_out samples from a disjoint parameter range for extrapolation tests)
 - `DegradeParams` dataclass: beta (3,) per-channel attenuation 1/m, backscatter B_inf (3,), particle_density, particle_size, forward_scatter_sigma, light_falloff, vignette, exposure, wb_gain (3,)
 - `degrade(img: Tensor(3,H,W), params: DegradeParams, depth: Tensor(H,W)|None, seed: int) -> Tensor(3,H,W)` (depth in metres; None -> constant plane `default_depth=3.0`). Deterministic given seed. Severity-0 params return the input unchanged (allclose).
 - `MurkAugment(severity_range=(0,5), held_out=False)`: callable `(img, depth=None, seed=None) -> img` for use in Datasets.
