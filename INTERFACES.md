@@ -22,6 +22,8 @@ Conventions: images are float32 torch tensors (C=3,H,W) or (B,3,H,W) in [0,1], R
 - `compute.profile(model, input_shape=(1,3,128,128), device="cuda") -> dict(params, gflops, peak_vram_mb, latency_ms_bs1, latency_ms_bs32)`.
 
 ## murkjepa.data
+- `sealoc.SealocDataset(..., size=224, frame="crop")` returns a square centre crop by default. With `frame="full"`, it scales the short side to `size` and rounds each scaled dimension to the nearest positive multiple of 14 (ties to even patch counts). A 1360×1024 source at size 448 yields a `(3,448,588)` tensor including both edges.
+- `image_cache.build_image_cache(ds, indices, size, cache_dir, num_workers)` returns a read-only uint8 memmap of shape `(N,3,H,W)`. Frames within one map must have the same output dimensions. The key includes the frame mode, height and width.
 - Dataset adapter protocol `PlaceDataset`: `__len__`, `image(i)->Tensor`, `pose(i)->np.ndarray (4,4)`, `survey_id(i)->str`, `site_id(i)->str`, `timestamp(i)->float`, `depth(i)->Tensor|None`.
 - `synthetic.SyntheticPlaceDataset(n_sites, n_surveys, frames_per_survey, size=128, seed)`: procedurally generated seafloor-texture "sites" with revisits along noisy trajectories — used for tests/pipeline dev until real data arrives.
 - `splits.split_by_survey(ds, val_surveys, test_surveys) -> dict[str, np.ndarray idx]` + `assert_no_leakage(...)`.
@@ -29,5 +31,18 @@ Conventions: images are float32 torch tensors (C=3,H,W) or (B,3,H,W) in [0,1], R
 - `pairs.CrossConditionPairs(ds, idx, augment)` yields (ctx_img, tgt_img); `pairs.TemporalWindows(ds, idx, T=4, k=1, augment)` yields (ctx_seq, tgt_img).
 
 ## murkjepa.eval.extractors (evaluation backbones)
+- `TimmGlobal` supports rectangular inputs for timm Vision Transformers using dynamic positional embeddings. AnyLoc derives its rectangular patch grid from the input tensor.
 - `get_extractor(name, device, **kw)`: `"dinov2_cls"`, `"anyloc"`, or any timm model name. Returned object: `needs_fit`, `fit(batches)`, `__call__(x (B,3,H,W) in [0,1]) -> np.ndarray (B,D) L2-normalised`, `name`, `state_key()`.
 - `eval.anyloc.AnyLoc(device, backbone="vit_giant_patch14_dinov2.lvd142m", layer=31, facet="value", n_clusters=32, size=None, pretrained=True)`: DINOv2 patch features (value facet of block `layer` via forward hook), hard-assignment VLAD with intra-normalisation; `fit` runs k-means on sampled patch descriptors; `save_vocab(path)` / `load_vocab(path)`.
+
+## Feasibility evaluation
+
+`scripts/feasibility.py` accepts the following CLI options and YAML keys.
+
+| CLI | YAML key | Default | Effect |
+| --- | --- | --- | --- |
+| `--frame {crop,full}` | `frame` | `crop` | Selects SEALOC preprocessing. Synthetic images stay square. |
+| `--iou-thresholds 0.1 0.3` | `iou_thresholds` | `[0.1]` | Reports `footprint_iou_<t>` for positive-area intersections with IoU ≥ t, for t in [0, 1]. |
+| `--pose-dists 2 5` | `pose_dists` | `[5.0]` | Reports `pose_<d>m` for planar distances ≤ d metres within a site. |
+
+All thresholds share the extracted features and candidate geometry for each visit comparison. Defaults produce `footprint_iou_0.1` and `pose_5m`.

@@ -11,7 +11,9 @@ import pandas as pd
 import pytest
 import torch
 
+from murkjepa.data.image_cache import CachedImages, build_image_cache
 from murkjepa.data.positives import footprint_positives
+from scripts.feasibility import comparisons
 from murkjepa.data.sealoc import SealocDataset
 
 
@@ -52,6 +54,34 @@ def test_adapter(survey):
         view.image(1)
     shutil.copy(folder / "frame3.PNG", folder / "frame4.PNG")
     assert len(SealocDataset(root, **options)) == 6
+
+
+def test_full_frame_cache(survey, monkeypatch):
+    root, folder = survey
+    pixels = np.zeros((1024, 1360, 3), dtype=np.uint8)
+    pixels[:, :50, 2] = pixels[:, -50:, 0] = 255
+    assert cv2.imwrite(str(folder / "frame1.PNG"), pixels)
+    options = dict(size=448, cache_dir=root / "cache")
+    full = SealocDataset(root, frame="full", **options)
+    crop = SealocDataset(root, **options)
+    frames = build_image_cache(full, [0], 448, root / "pixels", 0)
+    assert frames.shape == (1, 3, 448, 588)
+    image = CachedImages(frames)[0]
+    torch.testing.assert_close(image, full.image(0), atol=0, rtol=0)
+    assert image[0, :, 0].min() == image[2, :, -1].min() == 1
+    assert crop.image(0).max() == 0
+    assert build_image_cache(crop, [0], 448, root / "pixels", 0).filename != frames.filename
+    monkeypatch.setattr(full, "image", lambda i: pytest.fail("decoded on cache hit"))
+    assert build_image_cache(full, [0], 448, root / "pixels", 0).filename == frames.filename
+
+
+def test_sweep_valid_queries(survey):
+    root, _ = survey
+    ds = SealocDataset(root, cache_dir=root / "cache")
+    history = [([0, 1], np.eye(2))]
+    _, _, labels = next(comparisons(ds, [2], history, "pairwise", [.1, .32, .34], [0, 5, 20]))
+    assert [sum(map(bool, labels[f"footprint_iou_{t}"])) for t in (.1, .32, .34)] == [1, 1, 0]
+    assert labels["pose_0m"][0] <= labels["pose_5m"][0] <= labels["pose_20m"][0]
 
 
 def test_footprints(survey):

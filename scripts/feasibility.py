@@ -17,7 +17,7 @@ import yaml
 from torch.utils.data import DataLoader
 
 from murkjepa.data.image_cache import CachedImages, build_image_cache
-from murkjepa.data.positives import footprint_positives, pose_positives
+from murkjepa.data.positives import footprint_sweep, pose_sweep
 from murkjepa.data.sealoc import SealocDataset
 from murkjepa.data.synthetic import SyntheticPlaceDataset
 from murkjepa.degrade import degrade, params_for_severity
@@ -48,6 +48,9 @@ def arguments():
     parser.add_argument("--cache-dir", type=Path, help="Resized image cache (default: OUT/cache)")
     parser.add_argument("--num-workers", type=int, default=8,
                         help="Image decoding and degradation workers (default: 8, 0 for serial)")
+    parser.add_argument("--frame", choices=("crop", "full"))
+    parser.add_argument("--iou-thresholds", type=float, nargs="+")
+    parser.add_argument("--pose-dists", type=float, nargs="+")
     parser.add_argument("--sites", nargs="+")
     for key in ("size", "batch", "max-per-visit", "synthetic-sites", "synthetic-visits",
                 "synthetic-frames", "seed"):
@@ -66,6 +69,12 @@ def arguments():
     args = parser.parse_args()
     if min(args.size, args.batch) < 1 or (args.max_per_visit is not None and args.max_per_visit < 1):
         parser.error("size, batch and max-per-visit must be positive")
+    if args.frame not in ("crop", "full"):
+        parser.error("frame must be crop or full")
+    if not args.iou_thresholds or any(not 0 <= t <= 1 for t in args.iou_thresholds):
+        parser.error("iou-thresholds must be in [0, 1]")
+    if not args.pose_dists or any(not np.isfinite(d) or d < 0 for d in args.pose_dists):
+        parser.error("pose-dists must be finite and nonnegative")
     if args.num_workers < 0:
         parser.error("num-workers must be nonnegative")
     if args.protocol not in ("pairwise", "pooled"):
@@ -175,8 +184,9 @@ def digest(*parts):
 
 
 def cache_context(args):
-    return (args.size, args.max_per_visit, args.seed, args.synthetic, args.synthetic_frames,
+    context = (args.size, args.max_per_visit, args.seed, args.synthetic, args.synthetic_frames,
             args.synthetic_visits, str(args.device))
+    return context if args.synthetic or args.frame == "crop" else (*context, args.frame)
 
 
 def features(visit, severity, extractor, args, device=None, *, state=None):
@@ -251,7 +261,7 @@ KS = (1, 5, 10)
 RECALL = [f"recall@{k}" for k in KS]
 
 
-def comparisons(ds, query, history, protocol):
+def comparisons(ds, query, history, protocol, iou_thresholds=(0.1,), pose_dists=(5.0,)):
     start = ds.timestamp(query[0])
     databases = [(ds.survey_id(idx[0]), idx, vec) for idx, vec in history
                  if ds.timestamp(idx[0]) < start]
@@ -260,8 +270,10 @@ def comparisons(ds, query, history, protocol):
         databases = [("+".join(names), [i for idx in indices for i in idx],
                       np.concatenate(vectors))]
     for name, indices, vectors in databases:
-        labels = {"footprint_iou_0.1": footprint_positives(ds, query, indices),
-                  "pose_5m": pose_positives(ds, query, indices, max_dist=5, max_yaw_deg=180)}
+        ious = footprint_sweep(ds, query, indices, iou_thresholds)
+        poses = pose_sweep(ds, query, indices, pose_dists, max_yaw_deg=180)
+        labels = {f"footprint_iou_{np.format_float_positional(t, trim='-')}": p for t, p in ious.items()}
+        labels.update({f"pose_{np.format_float_positional(d, trim='-')}m": p for d, p in poses.items()})
         yield name, vectors, labels
 
 
@@ -280,7 +292,8 @@ def evaluate(ds, groups, extractor, args):
         for indices in visits:
             visit = VisitBatches(ds, indices, frame_info(ds, indices), args)
             clean = features(visit, 0, extractor, args, state=state)
-            targets = list(comparisons(ds, indices, history, args.protocol))
+            targets = list(comparisons(ds, indices, history, args.protocol,
+                                       args.iou_thresholds, args.pose_dists))
             history.append((indices, clean))
             if not targets:
                 continue
@@ -347,15 +360,16 @@ def main():
     torch.manual_seed(args.seed)
     ds = (SyntheticSurvey(args.synthetic_sites, args.synthetic_visits, args.synthetic_frames,
                           args.size, args.seed) if args.synthetic else
-          SealocDataset(args.data_root, size=args.size, cache_dir=args.out / "cache"))
+          SealocDataset(args.data_root, size=args.size, frame=args.frame, cache_dir=args.out / "cache"))
     groups = visit_frames(ds, args)
     if not args.synthetic and args.pretrained:
         os.environ.setdefault("HF_HOME", "data/cache/hf")
     from murkjepa.eval.extractors import get_extractor
 
     options = {"seed": args.seed} if args.extractor == "anyloc" else {}
+    size = None if args.frame == "full" and not args.synthetic and args.extractor == "anyloc" else args.size
     extractor = get_extractor(args.extractor, args.device, pretrained=args.pretrained,
-                              size=args.size, **options)
+                              size=size, **options)
     pairs = evaluate(ds, groups, extractor, args)
     report = summarize(pairs, args.protocol)
     pairs.to_csv(args.out / "recall_pairs.csv", index=False)

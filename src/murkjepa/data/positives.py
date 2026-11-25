@@ -12,7 +12,11 @@ def pose_positives(ds: PlaceDataset, q_idx: Sequence[int] | np.ndarray,
                    db_idx: Sequence[int] | np.ndarray, max_dist: float = 5.0,
                    max_yaw_deg: float = 30.0) -> list[set[int]]:
     """Match within each site by planar distance and wrapped heading difference."""
-    result: list[set[int]] = [set() for _ in q_idx]
+    return pose_sweep(ds, q_idx, db_idx, [max_dist], max_yaw_deg)[max_dist]
+
+
+def pose_sweep(ds, q_idx, db_idx, distances, max_yaw_deg):
+    result = {d: [set() for _ in q_idx] for d in distances}
     if not len(q_idx) or not len(db_idx):
         return result
 
@@ -26,17 +30,24 @@ def pose_positives(ds: PlaceDataset, q_idx: Sequence[int] | np.ndarray,
     for site in np.intersect1d(qs, ds_sites):
         queries = np.flatnonzero(qs == site)
         database = np.flatnonzero(ds_sites == site)
-        neighbors = KDTree(dxy[database]).query_radius(qxy[queries], r=max_dist)
-        for q, local in zip(queries, neighbors):
+        neighbors, radii = KDTree(dxy[database]).query_radius(
+            qxy[queries], r=max(result), return_distance=True)
+        for q, local, radii_q in zip(queries, neighbors, radii):
             candidates = database[local]
             diff = dyaw[candidates] - qyaw[q]
             angle = np.abs(np.arctan2(np.sin(diff), np.cos(diff)))
-            result[q].update(candidates[angle <= np.deg2rad(max_yaw_deg)].tolist())
+            aligned = angle <= np.deg2rad(max_yaw_deg)
+            for d, labels in result.items():
+                labels[q].update(candidates[aligned & (radii_q <= d)].tolist())
     return result
 
 
 def footprint_positives(ds, q_idx, db_idx, min_iou=0.1) -> list[set[int]]:
-    """Database-local matches with positive intersection and IoU >= min_iou.
+    return footprint_sweep(ds, q_idx, db_idx, [min_iou])[min_iou]
+
+
+def footprint_sweep(ds, q_idx, db_idx, thresholds):
+    """Database-local matches with positive intersection for each IoU threshold.
 
     SEALOC footprints are convex. Their enclosing circles give a conservative
     neighbor search even when camera altitude and footprint size vary.
@@ -47,7 +58,7 @@ def footprint_positives(ds, q_idx, db_idx, min_iou=0.1) -> list[set[int]]:
     except ImportError:
         Polygon = None
 
-    if not 0 <= min_iou <= 1:
+    if any(not 0 <= t <= 1 for t in thresholds):
         raise ValueError("min_iou must be in [0, 1]")
 
     def signed_area(points):
@@ -94,7 +105,7 @@ def footprint_positives(ds, q_idx, db_idx, min_iou=0.1) -> list[set[int]]:
             subject = np.asarray(output)
         return abs(signed_area(subject))
 
-    result = [set() for _ in q_idx]
+    result = {t: [set() for _ in q_idx] for t in thresholds}
     database = geometry(db_idx)
     for site, queries in geometry(q_idx).items():
         if site not in database:
@@ -107,11 +118,16 @@ def footprint_positives(ds, q_idx, db_idx, min_iou=0.1) -> list[set[int]]:
         radius = max(row[2] for row in queries) + max_radius
         distances, neighbors = index.radius_neighbors([row[1] for row in queries], radius=radius)
         for (q, _, qr, qp, qa), dist, candidates in zip(queries, distances, neighbors):
+            positions, ious = [], []
             for d, neighbor in zip(dist, candidates):
                 pos, _, dr, dp, da = entries[neighbor]
                 if d >= qr + dr:
                     continue
                 overlap = qp.intersection(dp).area if Polygon else clipped_area(qp, dp)
-                if overlap > 0 and overlap >= min_iou * (qa + da - overlap):
-                    result[q].add(pos)
+                if overlap > 0:
+                    positions.append(pos)
+                    ious.append(overlap / (qa + da - overlap))
+            positions, ious = np.asarray(positions), np.asarray(ious)
+            for t, labels in result.items():
+                labels[q].update(positions[ious >= t].tolist())
     return result

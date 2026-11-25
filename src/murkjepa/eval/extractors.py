@@ -28,8 +28,10 @@ class TimmGlobal:
     def __init__(self, backbone: str, device, pretrained: bool = True, size: int | None = None):
         self.name = backbone
         self.device = torch.device(device)
-        self.model = timm.create_model(backbone, pretrained=pretrained, num_classes=0)
-        if size is not None and hasattr(self.model, "set_input_size"):
+        dynamic = timm.models.is_model_in_modules(backbone, "vision_transformer")
+        options = {"dynamic_img_size": True} if dynamic else {}
+        self.model = timm.create_model(backbone, pretrained=pretrained, num_classes=0, **options)
+        if size is not None and not dynamic and hasattr(self.model, "set_input_size"):
             self.model.set_input_size(img_size=size)
         self.model.to(self.device).eval()
         self._mean = torch.tensor(IMAGENET_MEAN, device=self.device).view(1, 3, 1, 1)
@@ -45,6 +47,11 @@ class TimmGlobal:
     @torch.inference_mode()
     def __call__(self, x: Tensor) -> np.ndarray:
         x = (x.to(self.device, non_blocking=True) - self._mean) / self._std
+        if getattr(self.model, "dynamic_img_size", False):
+            # Static ViT patch projection also drops partial edge patches.
+            ph, pw = self.model.patch_embed.patch_size
+            h, w = x.shape[-2:]
+            x = x[..., :h // ph * ph, :w // pw * pw]
         with torch.autocast(self.device.type, dtype=torch.float16, enabled=self.device.type == "cuda"):
             z = self.model(x)
         return F.normalize(z.float(), dim=-1).cpu().numpy()

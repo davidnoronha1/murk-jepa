@@ -69,3 +69,14 @@ def test_fit_and_vocab_round_trip(small, tmp_path):
     restored.load_vocab(path)
     assert restored.state_key() == key
     np.testing.assert_array_equal(restored(images), result)
+
+
+def test_tiny_rectangular_extractors(small):
+    name = "vit_tiny_patch16_224"
+    images = torch.rand(2, 3, 32, 64)
+    global_model = get_extractor(name, "cpu", size=32, pretrained=False)
+    np.testing.assert_allclose(np.linalg.norm(global_model(images), axis=1), 1, atol=1e-6)
+    anyloc = get_extractor("anyloc", "cpu", **{**small, "backbone": name, "size": 32})
+    assert anyloc.patch_descriptors(images).shape == (2, 8, 192)
+    anyloc.fit([images])
+    np.testing.assert_allclose(np.linalg.norm(anyloc(images), axis=1), 1, atol=1e-6)

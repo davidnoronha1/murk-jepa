@@ -100,7 +100,9 @@ class AnyLoc:
     def patch_descriptors(self, x: Tensor) -> Tensor:
         """Return unit value vectors in patch-grid order, shaped (B, H*W, D)."""
         x = x.to(self.device)
-        target = x.shape[-2:] if self.size is None else (self.size, self.size)
+        target = x.shape[-2:]
+        if self.size is not None and target[0] == target[1]:
+            target = (self.size, self.size)
         ph, pw = self.model.patch_embed.patch_size
         h, w = max(1, target[0] // ph), max(1, target[1] // pw)
         if x.shape[-2:] != (h * ph, w * pw):

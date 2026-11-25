@@ -11,6 +11,7 @@ import cv2
 import numpy as np
 import pandas as pd
 import torch
+from PIL import Image
 from scipy.spatial.transform import Rotation
 
 
@@ -52,9 +53,12 @@ def _image_index(root, cache_dir):
 
 class SealocDataset:
     def __init__(self, data_root, sites=None, visits=None, size=224, require_images=True,
-                 cache_dir=None):
+                 cache_dir=None, frame="crop"):
         if size < 1:
             raise ValueError("size must be positive")
+        if frame not in ("crop", "full"):
+            raise ValueError("frame must be crop or full")
+        self.frame = frame
         self.size = size
         root = Path(data_root).resolve()
         meta = root / "meta"
@@ -112,6 +116,19 @@ class SealocDataset:
             raise FileNotFoundError(f"No indexed image for {self._labels[i]}")
         return self.images / self._paths[i]
 
+    def _full_shape(self, h, w):
+        ratio = self.size / min(h, w)
+        return tuple(14 * max(1, round(dim * ratio / 14)) for dim in (h, w))
+
+    def image_shape(self, i):
+        if self.frame == "crop":
+            return self.size, self.size
+        with Image.open(self.image_path(i)) as image:
+            w, h = image.size
+            if image.getexif().get(274) in (5, 6, 7, 8):
+                h, w = w, h
+        return self._full_shape(h, w)
+
     def image(self, i):
         path = self.image_path(i)
         bgr = cv2.imread(str(path), cv2.IMREAD_COLOR)
@@ -119,10 +136,14 @@ class SealocDataset:
             raise OSError(f"Could not decode {path}")
         h, w = bgr.shape[:2]
         ratio = self.size / min(h, w)
-        resized = cv2.resize(bgr, (round(w * ratio), round(h * ratio)),
+        shape = (self._full_shape(h, w) if self.frame == "full"
+                 else (round(h * ratio), round(w * ratio)))
+        resized = cv2.resize(bgr, shape[::-1],
                              interpolation=cv2.INTER_AREA if ratio < 1 else cv2.INTER_LINEAR)
-        y, x = ((v - self.size) // 2 for v in resized.shape[:2])
-        rgb = cv2.cvtColor(resized[y:y+self.size, x:x+self.size], cv2.COLOR_BGR2RGB)
+        if self.frame == "crop":
+            y, x = ((v - self.size) // 2 for v in shape)
+            resized = resized[y:y+self.size, x:x+self.size]
+        rgb = cv2.cvtColor(resized, cv2.COLOR_BGR2RGB)
         return torch.from_numpy(rgb).permute(2, 0, 1).float().div_(255)
 
     def pose(self, i):

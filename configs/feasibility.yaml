@@ -1,6 +1,9 @@
 data_root: data/raw/sealoc
 sites: null
 size: 224
+frame: crop
+iou_thresholds: [0.1]
+pose_dists: [5.0]
 batch: 16
 max_per_visit: null
 extractor: dinov2_cls
