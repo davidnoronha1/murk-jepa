@@ -7,6 +7,7 @@ import os
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import perf_counter
 
 import numpy as np
 import torch
@@ -63,7 +64,8 @@ def objective(c, encoder):
     if method == "triplet":
         return Triplet(encoder, c["triplet_margin"])
     predictor = {"temporal": GRUPredictor, "jepa": MLPPredictor}[method](c["emb_dim"])
-    return JEPA(encoder, predictor, ema=c["ema"], reg=c["reg"], reg_weight=c["reg_weight"])
+    return JEPA(encoder, predictor, ema=c["ema"], reg=c["reg"], reg_weight=c["reg_weight"],
+                pred_loss=c.get("pred_loss", "cosine"), pred_weight=c.get("pred_weight"))
 
 
 class StepBatches:
@@ -152,13 +154,20 @@ def train(c):
     torch.manual_seed(c["seed"])
     encoder = make_encoder(c)
     model = objective(c, encoder).to(device)
+    if isinstance(model, JEPA):
+        c.update(pred_loss=model.pred_loss, pred_weight=model.pred_weight, reg_weight=model.reg_weight)
     optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad),
                                   lr=c["lr"], weight_decay=c["weight_decay"])
     start, gpu_seconds, streak, best = 0, 0., 0, -math.inf
     if c["resume"]:
         ck = torch.load(last, weights_only=True, map_location="cpu")
         mutable = {"steps", "num_workers", "out", "cache_dir", "resume", "device", "log_every"}
-        if any(c[key] != value for key, value in ck["config"].items() if key not in mutable):
+        old_config = ck["config"]
+        if not isinstance(model, JEPA):
+            mutable.update(("reg_weight", "pred_loss", "pred_weight"))
+        elif "pred_loss" not in old_config:
+            old_config.update(pred_loss="smooth_l1_legacy", pred_weight=1.0)
+        if any(c[key] != value for key, value in old_config.items() if key not in mutable):
             raise ValueError("Resume config differs from the checkpoint's training settings")
         model.load_state_dict(ck["model"])
         optimizer.load_state_dict(ck["optimizer"])
@@ -180,10 +189,21 @@ def train(c):
     git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).parent,
                          text=True, capture_output=True).stdout.strip() or "unknown"
     fields = ("step epoch samples_seen gpu_seconds lr loss pred_loss reg_loss std_mean std_min "
+              "pred_loss_raw reg_loss_raw pred_reg_ratio wall_seconds_per_step data_wait_seconds_per_step "
               "eff_rank val_clean_r1 val_clean_r5 val_murk_r1 val_murk_r5 val_eff_rank val_score").split()
     if start and csv_path.exists():
         with csv_path.open() as f:
-            rows = [r for r in csv.DictReader(f) if int(r["step"]) <= start]
+            reader = csv.DictReader(f)
+            legacy_metrics = "pred_loss_raw" not in (reader.fieldnames or ())
+            rows = [r for r in reader if int(r["step"]) <= start]
+        if legacy_metrics and isinstance(model, JEPA):
+            for row in rows:
+                row["pred_loss_raw"] = row["pred_loss"]
+                row["reg_loss_raw"] = row["reg_loss"]
+                weighted_reg = float(row["reg_loss"]) * model.reg_weight
+                row["reg_loss"] = weighted_reg
+                if weighted_reg:
+                    row["pred_reg_ratio"] = float(row["pred_loss"]) / weighted_reg
         with csv_path.open("w") as f:
             writer = csv.DictWriter(f, fields)
             writer.writeheader()
@@ -193,7 +213,14 @@ def train(c):
         if f.tell() == 0:
             writer.writeheader()
         warm = min(c["steps"], c["warmup_steps"])
-        for step, batch in enumerate(batches, start + 1):
+        last_log_time = perf_counter()
+        last_log_step = start
+        iterator = iter(batches)
+        data_wait = perf_counter() - last_log_time
+        for step in range(start + 1, c["steps"] + 1):
+            wait_start = perf_counter()
+            batch = next(iterator)
+            data_wait += perf_counter() - wait_start
             factor = (step / warm if step <= warm else
                       (1 + math.cos(math.pi * (step-warm-1) / max(1, c["steps"]-warm))) / 2)
             lr = optimizer.param_groups[0]["lr"] = c["lr"] * factor
@@ -230,6 +257,11 @@ def train(c):
                     message = "Validation effective rank below 2 for three consecutive evaluations"
                     logging.warning(message)
                     tb.add_text("warning", message, step)
+            now = perf_counter()
+            interval = step - last_log_step
+            metrics.update(wall_seconds_per_step=(now - last_log_time) / interval,
+                           data_wait_seconds_per_step=data_wait / interval)
+            last_log_time, last_log_step, data_wait = now, step, 0.
             writer.writerow(metrics)
             f.flush()
             for key, value in metrics.items():

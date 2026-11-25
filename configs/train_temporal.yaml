@@ -1,2 +1,3 @@
 method: temporal
 out: runs/train_temporal
+pred_loss: cosine

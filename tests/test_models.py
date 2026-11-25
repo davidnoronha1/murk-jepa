@@ -47,7 +47,9 @@ def test_jepa(reg):
     model.train()
     x, y = torch.rand(2, 4, 3, 16, 16)
     loss, logs = model.loss(x, y)
-    assert logs["loss"] == pytest.approx(logs["pred_loss"] + 0.4 * logs["reg_loss"])
+    assert logs["loss"] == pytest.approx(logs["pred_loss"] + logs["reg_loss"])
+    assert logs["pred_loss"] == pytest.approx(25 * logs["pred_loss_raw"])
+    assert logs["reg_loss"] == pytest.approx(0.4 * logs["reg_loss_raw"])
     assert logs["eff_rank"] >= 1 and logs["std_mean"] > 0
     loss.backward()
     assert model.context_encoder.p.grad.abs() > 0
@@ -61,6 +63,36 @@ def test_jepa(reg):
     assert not torch.equal(target, before)
     torch.testing.assert_close(target, before.lerp(model.context_encoder.fc.weight, 0.2))
     torch.testing.assert_close(model.embed(x).norm(dim=-1), torch.ones(4))
+
+
+@pytest.mark.parametrize(("sign", "expected"), [(1, 0), (-1, 4)])
+def test_cosine_endpoints(sign, expected):
+    model = JEPA(torch.nn.Identity(), torch.nn.Identity(), reg="none")
+    x = torch.randn(4, 8)
+    _, logs = model.loss(x, sign * x)
+    assert logs["pred_loss_raw"] == pytest.approx(expected, abs=1e-6)
+
+
+@pytest.mark.parametrize("kind", ["mse", "smooth_l1_legacy"])
+def test_prediction_reduction_and_stop_gradient(kind):
+    model = JEPA(torch.nn.Identity(), torch.nn.Identity(), reg="none", pred_loss=kind)
+    x, y = (torch.randn(4, 8, requires_grad=True) for _ in range(2))
+    loss, _ = model.loss(x, y)
+    expected = ((x - y).square().sum(dim=-1).mean() if kind == "mse" else
+                F.smooth_l1_loss(F.normalize(x), F.normalize(y)))
+    torch.testing.assert_close(loss, expected)
+    loss.backward()
+    assert x.grad is not None and y.grad is None
+
+
+@pytest.mark.parametrize("reg", ["vicreg", "sigreg"])
+def test_initial_loss_balance(reg):
+    model = JEPA(torch.nn.Linear(8, 8), MLPPredictor(8, 16), reg=reg)
+    x, y = torch.randn(2, 64, 8)
+    _, logs = model.loss(x, y)
+    assert 0.1 < logs["pred_reg_ratio"] < 10
+    if reg == "vicreg":
+        assert logs["reg_loss"] == pytest.approx(vicreg(model.context_encoder(x)).item())
 
 
 def test_temporal_and_action_predictors():

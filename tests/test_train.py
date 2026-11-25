@@ -41,6 +41,13 @@ def test_three_steps(runs, method):
     assert [int(r["step"]) for r in rows] == [1, 2, 3]
     for r in rows:
         assert np.isfinite([float(r[k]) for k in ("loss", "std_mean", "eff_rank")]).all()
+        assert 0 < float(r["data_wait_seconds_per_step"]) <= float(r["wall_seconds_per_step"])
+        if method in ("jepa", "temporal"):
+            pred, reg = float(r["pred_loss"]), float(r["reg_loss"])
+            assert pred == pytest.approx(25 * float(r["pred_loss_raw"]))
+            assert reg == pytest.approx(float(r["reg_loss_raw"]))
+            assert pred + reg == pytest.approx(float(r["loss"]))
+            assert pred / reg == pytest.approx(float(r["pred_reg_ratio"]))
     assert float(rows[-1]["gpu_seconds"]) == 0
     assert all(0 <= float(rows[-1][f"val_{kind}_r{k}"]) <= 1
                for kind in ("clean", "murk") for k in (1, 5))

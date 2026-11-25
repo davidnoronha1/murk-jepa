@@ -1,2 +1,3 @@
 method: jepa
 out: runs/train_jepa
+pred_loss: cosine
