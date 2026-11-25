@@ -17,3 +17,4 @@ data/
 *.zip
 *.png
 *.jpg
+.cache/
