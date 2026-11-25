@@ -27,3 +27,7 @@ Conventions: images are float32 torch tensors (C=3,H,W) or (B,3,H,W) in [0,1], R
 - `splits.split_by_survey(ds, val_surveys, test_surveys) -> dict[str, np.ndarray idx]` + `assert_no_leakage(...)`.
 - `positives.pose_positives(ds, q_idx, db_idx, max_dist=5.0, max_yaw_deg=30.0) -> list[set[int]]` (indices into db_idx positions).
 - `pairs.CrossConditionPairs(ds, idx, augment)` yields (ctx_img, tgt_img); `pairs.TemporalWindows(ds, idx, T=4, k=1, augment)` yields (ctx_seq, tgt_img).
+
+## murkjepa.eval.extractors (evaluation backbones)
+- `get_extractor(name, device, **kw)`: `"dinov2_cls"`, `"anyloc"`, or any timm model name. Returned object: `needs_fit`, `fit(batches)`, `__call__(x (B,3,H,W) in [0,1]) -> np.ndarray (B,D) L2-normalised`, `name`, `state_key()`.
+- `eval.anyloc.AnyLoc(device, backbone="vit_giant_patch14_dinov2.lvd142m", layer=31, facet="value", n_clusters=32, size=None, pretrained=True)`: DINOv2 patch features (value facet of block `layer` via forward hook), hard-assignment VLAD with intra-normalisation; `fit` runs k-means on sampled patch descriptors; `save_vocab(path)` / `load_vocab(path)`.
