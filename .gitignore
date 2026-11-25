@@ -1,7 +1,19 @@
+# code only: no envs, data, weights, results, logs
 .venv/
 __pycache__/
-*.pt
-runs/
-checkpoints/
+*.egg-info/
+.pytest_cache/
 codex_logs/
-../data/
+runs/
+results/
+checkpoints/
+data/
+*.pt
+*.pth
+*.ckpt
+*.npy
+*.npz
+*.parquet
+*.zip
+*.png
+*.jpg
