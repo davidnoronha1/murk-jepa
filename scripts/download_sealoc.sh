@@ -16,11 +16,15 @@ fetch() { # name md5 dest
   echo "$(date +%T) done $name"
 }
 grep -v '\.zip ' "$ROOT/meta/files.txt" | while read n m; do fetch "$n" "$m" "$ROOT/meta"; done
-{ grep "^${FIRST}_.*grayworld" "$ROOT/meta/files.txt"; grep 'grayworld' "$ROOT/meta/files.txt" | grep -v "^${FIRST}_"; } |
-while read n m; do
+get_zip() { # name md5
+  local n=$1 m=$2
   fetch "$n" "$m" "$ROOT/zips"
   if [[ ! -f "$ROOT/images/${n%.zip}.extracted" ]]; then
     unzip -q -o "$ROOT/zips/$n" -d "$ROOT/images/${n%.zip}" && touch "$ROOT/images/${n%.zip}.extracted" && rm "$ROOT/zips/$n"
   fi
-done
+}
+export -f fetch get_zip; export ROOT BASE
+# first site first, then the rest; PAR parallel connections
+{ grep "^${FIRST}_.*grayworld" "$ROOT/meta/files.txt"; grep 'grayworld' "$ROOT/meta/files.txt" | grep -v "^${FIRST}_"; } |
+  xargs -P "${PAR:-4}" -L 1 bash -c 'get_zip "$0" "$1"'
 echo ALL_DONE
