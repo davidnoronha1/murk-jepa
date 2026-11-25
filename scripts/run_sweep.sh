@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Compute-matched training sweep + test-site murk evaluation.
-# Usage: scripts/run_sweep.sh [steps]   (runs sequentially for clean timing)
+# Usage: WORKERS=8 METHODS="triplet temporal" scripts/run_sweep.sh [steps]   (sequential for clean timing)
 set -uo pipefail
 STEPS=${1:-10000}
 export PYTHONPATH=src
-COMMON="steps=$STEPS batch=256 num_workers=16 eval_every=500 log_every=50"
+WORKERS=${WORKERS:-8}
+COMMON="steps=$STEPS batch=256 num_workers=$WORKERS eval_every=500 log_every=50"
 EVAL="--config configs/feasibility.yaml --sites qdch0ftq --protocol pairwise --severities 0 1 2 3 4 5 6 7 8 \
-      --batch 128 --device cuda --size 160 --frame full --iou-thresholds 0.1 --pose-dists 5 \
+      --batch 128 --num-workers $WORKERS --device cuda --size 160 --frame full --iou-thresholds 0.1 --pose-dists 5 \
       --cache-dir results/murk_full160/cache"
 run() { # name config overrides...
   local name=$1 cfg=$2; shift 2
@@ -17,9 +18,8 @@ run() { # name config overrides...
     < /dev/null 2>&1 | grep -E "^ *overall .*footprint|Traceback|Error" | head -12
   echo "=== done $name $(date +%T)"
 }
-run jepa_vicreg  configs/train_jepa.yaml reg=vicreg
-run contrastive  configs/train_contrastive.yaml
-run jepa_sigreg  configs/train_jepa.yaml reg=sigreg
-run triplet      configs/train_triplet.yaml
-run temporal     configs/train_temporal.yaml
+declare -A CFG=([jepa_vicreg]="configs/train_jepa.yaml reg=vicreg" [contrastive]="configs/train_contrastive.yaml"
+                [jepa_sigreg]="configs/train_jepa.yaml reg=sigreg" [triplet]="configs/train_triplet.yaml"
+                [temporal]="configs/train_temporal.yaml")
+for m in ${METHODS:-jepa_vicreg contrastive jepa_sigreg triplet temporal}; do run $m ${CFG[$m]}; done
 echo ALL_DONE
