@@ -1,0 +1,2 @@
+target: stereo
+out: runs/depth/train_stereo_only

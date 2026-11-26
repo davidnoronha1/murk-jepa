@@ -1,0 +1,29 @@
+cache_root: data/cache/depth
+size: 336
+train_sites: [qdchdmy1, r29mrd5h, r7jjskxq]
+val_site: r23685bc
+test_site: qdch0ftq
+model_size: 3m
+decoder_ch: null
+init_depth: 2.0
+target: fused
+crop: 256
+severity_range: [0, 8]
+student_clean_prob: 0.2
+w_grad: 0.5
+silog_lambda: 0.85
+batch: 64
+steps: 20000
+warmup_steps: 1000
+lr: 0.001
+weight_decay: 0.01
+num_workers: 8
+device: cuda
+seed: 0
+log_every: 50
+eval_every: 1000
+val_stride: 20
+val_severities: [0, 4, 8]
+out: runs/depth/train_base
+resume: false
+min_valid_frac: 0.2

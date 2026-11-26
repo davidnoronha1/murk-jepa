@@ -112,3 +112,16 @@ Calibration convention (verified on all 17 visits: 0.3 px rectified |dy|, median
 ### models.depth_net
 - `DepthNet(encoder: SmallCNN, decoder_ch=64, init_depth=2.0)`: `forward(x (B,3,H,W) in [0,1], any H,W) -> log-depth (B,1,H,W)`. ImageNet normalisation inside. Taps the SmallCNN stem and each stage (/2, /2, /4, /8, /16), light U-Net/FPN decoder (depthwise-separable convs, bilinear upsampling), output bias initialised to `log(init_depth)`. `predict_depth(x) -> exp(forward(x))`.
 - `build_depth_net(size in {"1m","3m","5m","15m"}, decoder_ch=None) -> DepthNet` (reuses `build_encoder` widths; total params reported in the docstring table).
+
+### depth.dataset (training/validation data)
+- `DepthTrainExamples(frames: DepthFrames, c: dict)`: map-style dataset indexed by `(epoch, i)` tuples (compatible with `murkjepa.train.train.StepBatches`). Returns `(student (3,s,s) float [0,1], clean (3,s,s) float, target (1,s,s) float32 metres, valid (1,s,s) bool)` where `s = c["crop"]` (default 256). Random crop from the cached (336,448) frame, horizontal/vertical flip and rot90 applied identically to image/target/valid. Target per `c["target"]` ∈ {`fused`, `stereo`, `teacher`}; valid = target>0 (stereo) / all-true for fused and teacher. Student: with prob `student_clean_prob` (0.2) clean, else severity uniform in `severity_range` ([0,8]) via `params_for_severity` + `degrade(img, params, depth=<fused crop, dense>, seed)`; all randomness from `np.random.default_rng((c["seed"], epoch, i))`.
+- `murk_view(img (3,H,W) float, depth (H,W) float dense, severity, seed, held_out=False) -> (3,H,W)`: deterministic murk used by validation/eval (severity 0 = identity).
+
+### train.depth_train
+- `train_depth(c) -> Path(last.pt)`; config `configs/depth_base.yaml` (overrides `key=value`), entry `scripts/train_depth.py --config ... key=value ...`. Checkpoint dict: `config, step, model (DepthNet state_dict), optimizer, best, rng, cuda_rng, gpu_seconds, git_hash`. `best.pt` minimises `val_score` = mean stereo AbsRel over validation severities (0,4,8).
+- `load_depth_student(path, device="cpu") -> DepthNet` (eval mode) — rebuilds via `build_depth_net(c["model_size"], c["decoder_ch"])`.
+
+### Depth evaluation (`scripts/depth_eval.py`)
+- Inputs: `--cache-dirs` (test-site visit dirs), `--stride` (frame subsampling, default 10), `--severities 0..8`, `--held-out` (also run held-out params at severities 1..8), `--models` list of specs: `student:<name>=<ckpt>`, `teacher` (DA-V2 Small on the murky input), `plane` (constant depth = frame altitude), `teacher_clean` (teacher on the clean input; upper reference, severity-independent).
+- Murky input = `murk_view(image, fused_depth, severity, seed=hash(frame_index, severity, held_out))` — identical across models. Ground truth = stereo (valid = stereo>0).
+- Metrics per image via `depth_metrics` with align ∈ {`none`, `median`, `affine_inv`} (teacher only gets `affine_inv`/`median` since it is relative); averaged per (model, severity, held_out, align). Output: long-form `results.csv` + `per_image.csv` + `cost.csv` (params, GFLOPs, latency bs1 at 336×448 via `eval.compute.profile`).
