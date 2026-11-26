@@ -66,6 +66,7 @@ class Distillation(nn.Module):
         return F.normalize(embedding.float())
 
     def loss(self, student, clean):
+        """Consume paired views from worker or device augmentation, sharing one crop."""
         if clean.is_cuda:
             start, end = (torch.cuda.Event(enable_timing=True) for _ in range(2))
             stream = torch.cuda.current_stream(clean.device)

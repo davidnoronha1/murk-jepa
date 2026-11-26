@@ -10,7 +10,7 @@ import torch
 from scipy.spatial import cKDTree
 from torch.utils.data import Dataset
 
-from murkjepa.data.image_cache import CachedImages, build_image_cache
+from murkjepa.data.image_cache import build_image_cache
 from murkjepa.data.pairs import TemporalWindows
 from murkjepa.data.positives import footprint_positives, pose_positives
 from murkjepa.data.sealoc import SealocDataset
@@ -63,21 +63,44 @@ class Frames:
         self.visits = sorted((sorted(g, key=ds.timestamp) for g in groups.values()),
                              key=lambda g: ds.timestamp(g[0]))
         self.positions = {}
-        self.maps = []
+        self.paths = []
+        self.maps = {}
         for v, indices in enumerate(self.visits):
             frames = build_image_cache(ds, indices, c["size"], Path(c["cache_dir"]), c["num_workers"])
-            self.maps.append(CachedImages(frames))
+            self.paths.append(frames.filename)
             self.positions.update((i, (v, j)) for j, i in enumerate(indices))
 
-    def __getitem__(self, i):
+    def __getstate__(self):
+        return {**self.__dict__, "maps": {}}
+
+    def raw(self, i):
         v, j = self.positions[i]
+        if v not in self.maps:
+            self.maps[v] = np.load(self.paths[v], mmap_mode="r")
         return self.maps[v][j]
+
+    def __getitem__(self, i):
+        return torch.from_numpy(self.raw(i).astype(np.float32)).div_(255)
+
+
+def collate_raw(examples):
+    """Copy only selected uint8 slices, padding mixed visit shapes for transfer."""
+    samples, indices = zip(*examples)
+    sizes = torch.tensor([[frame.shape[-2:] for frame in sample] for sample in samples])
+    h, w = sizes.amax(dim=(0, 1)).tolist()
+    frames = torch.zeros(len(samples), len(samples[0]), 3, h, w, dtype=torch.uint8)
+    array = frames.numpy()
+    for row, sample in enumerate(samples):
+        for slot, frame in enumerate(sample):
+            array[row, slot, :, :frame.shape[1], :frame.shape[2]] = frame
+    return frames, sizes, torch.tensor(indices)
 
 
 class TrainExamples(Dataset):
     def __init__(self, ds, c):
         self.frames = Frames(ds, c)
         self.augment = ViewAugment(c["size"], c["severity_range"], c["seed"])
+        self.raw = c.get("augment_device", "cpu") != "cpu"
         self.method = c["method"]
         if self.method in ("distill_jepa", "distill_contrastive"):
             self.clean_prob = c.get("student_clean_prob", 0.2)
@@ -124,11 +147,16 @@ class TrainExamples(Dataset):
         epoch, index = key
         i = self.indices[index]
 
+        def raw_frames(indices):
+            return tuple(self.frames.raw(j) for j in indices), indices
+
         def view(frame, slot):
             return self.augment(self.frames[frame], epoch, index, slot)
 
         if self.method == "temporal":
             ctx, target = self.windows[i]
+            if self.raw:
+                return raw_frames((*ctx, target))
             return torch.stack([view(j, v) for v, j in enumerate(ctx)]), view(target, len(ctx))
         if self.method == "triplet":
             rng = np.random.default_rng([self.seed, epoch, index])
@@ -140,8 +168,13 @@ class TrainExamples(Dataset):
                 far = pool[np.linalg.norm(self.xy[pool] - self.xy[i], axis=1) >= self.far]
             far = np.unique(far)
             negatives = rng.choice(far, self.candidates, replace=len(far) < self.candidates)
-            return (view(i, 0), view(rng.choice(self.positives[i]), 1),
+            positive = rng.choice(self.positives[i])
+            if self.raw:
+                return raw_frames((i, positive, *negatives))
+            return (view(i, 0), view(positive, 1),
                     torch.stack([view(j, v+2) for v, j in enumerate(negatives)]))
+        if self.raw:
+            return raw_frames((i,))
         image = self.frames[i]
         if self.method in ("distill_jepa", "distill_contrastive"):
             return self.augment.distill_pair(image, epoch, index, self.clean_prob)
@@ -152,8 +185,10 @@ class ValidationImages(Dataset):
     def __init__(self, ds, c):
         self.frames = Frames(ds, c)
         self.seed = c["seed"]
-        self.keys = ([str(ds.image_path(i)) for i in range(len(ds))] if isinstance(ds, SealocDataset)
-                     else [(ds.survey_id(i), ds.timestamp(i)) for i in range(len(ds))])
+        self.raw = c.get("augment_device", "cpu") != "cpu"
+        if not self.raw:
+            self.keys = ([str(ds.image_path(i)) for i in range(len(ds))] if isinstance(ds, SealocDataset)
+                         else [(ds.survey_id(i), ds.timestamp(i)) for i in range(len(ds))])
         self.altitudes = [ds.altitude(i) for i in range(len(ds))]
         self.pairs = []
         for v, query in enumerate(self.frames.visits):
@@ -167,6 +202,10 @@ class ValidationImages(Dataset):
 
     def __getitem__(self, key):
         i, severity = key
+        if self.raw:
+            altitude = self.altitudes[i]
+            metres = altitude if altitude is not None and np.isfinite(altitude) else 3.
+            return torch.from_numpy(self.frames.raw(i).copy()), float(metres)
         image = self.frames[i]
         if severity:
             # Match feasibility.QueryImages so both protocols use the same water draw.

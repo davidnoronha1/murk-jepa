@@ -17,13 +17,15 @@ from torch.nn import functional as F
 from torch.utils.data import DataLoader
 from torch.utils.tensorboard import SummaryWriter
 
+from murkjepa.degrade.gpu import degrade_batch
 from murkjepa.eval.probes import collapse_stats
 from murkjepa.eval.retrieval import recall_at_k
 from murkjepa.models import GRUPredictor, InfoNCE, JEPA, MLPPredictor
 
 from . import make_encoder
-from .datasets import TrainExamples, ValidationImages, source
+from .datasets import TrainExamples, ValidationImages, collate_raw, source
 from .distill import DEFAULTS as DISTILL_DEFAULTS, Distillation
+from .gpu_augment import step_generator, training_views
 
 
 def load_config(path, overrides=()):
@@ -94,12 +96,13 @@ class StepBatches:
             yield [(epoch, i) for i in order[start:start+c["batch"]]]
 
 
-def loader(dataset, batches, c):
-    workers = c["num_workers"]
-    return DataLoader(dataset, batch_sampler=batches, num_workers=workers,
+def loader(dataset, batches, c, *, validation=False, collate_fn=None):
+    workers = min(2, c["num_workers"]) if validation else c["num_workers"]
+    return DataLoader(dataset, batch_sampler=batches, num_workers=workers, collate_fn=collate_fn,
                       generator=torch.Generator().manual_seed(c["seed"]),
                       multiprocessing_context="forkserver" if workers else None,
-                      persistent_workers=workers > 0, pin_memory=torch.device(c["device"]).type == "cuda")
+                      persistent_workers=workers > 0 and not validation,
+                      pin_memory=torch.device(c["device"]).type == "cuda")
 
 
 class Validation:
@@ -113,14 +116,24 @@ class Validation:
                 for start in range(0, len(indices), c["batch"]):
                     batches.append([(i, severity) for i in indices[start:start+c["batch"]]])
                     self.layout.append((v, severity))
-        self.loader = loader(images, batches, c)
+        self.loader = loader(images, batches, c, validation=True)
+        self.raw = images.raw
+        self.seed = c["seed"]
 
     @torch.inference_mode()
     def score(self, encoder, device, predictor=None):
         encoder.eval()
         vectors = {}
         predicted = {}
+        generator = step_generator(device, self.seed, 0) if self.raw else None
         for key, images in zip(self.layout, self.loader):
+            if self.raw:
+                frames, metres = images
+                images = frames.to(device, non_blocking=True).float().div_(255)
+                if key[1]:
+                    depth = metres.to(images, non_blocking=True)[:, None, None].expand_as(images[:, 0])
+                    severity = torch.full((len(images),), key[1], device=device)
+                    images = degrade_batch(images, severity, depth, generator)
             with torch.autocast(device.type, dtype=torch.float16, enabled=device.type == "cuda"):
                 z = encoder(images.to(device, non_blocking=True))
                 if predictor is not None:
@@ -166,6 +179,9 @@ def train(c):
     csv_path = out / "metrics.csv"
     device = torch.device(c["device"])
     cuda = device.type == "cuda"
+    mode = c.setdefault("augment_device", "cpu")
+    if mode not in ("cpu", "cuda", "torch") or (mode == "cuda" and not cuda):
+        raise ValueError("augment_device must be cpu, torch, or cuda with a CUDA training device")
     if min(c["steps"], c["eval_every"], c["log_every"]) < 1 or c["batch"] < 2:
         raise ValueError("Need positive step intervals and batch >= 2")
     if not c["resume"] and (csv_path.exists() or last.exists()):
@@ -186,6 +202,7 @@ def train(c):
         ck = torch.load(last, weights_only=True, map_location="cpu")
         mutable = {"steps", "num_workers", "out", "cache_dir", "resume", "device", "log_every"}
         old_config = ck["config"]
+        old_config.setdefault("augment_device", "cpu")
         if not isinstance(model, (JEPA, Distillation)):
             mutable.update(("reg_weight", "pred_loss", "pred_weight"))
         elif "pred_loss" not in old_config:
@@ -209,7 +226,7 @@ def train(c):
     with torch.random.fork_rng(devices=[]):
         examples = TrainExamples(source(c), c)
         sampler = StepBatches(len(examples), c, start)
-        batches = loader(examples, sampler, c)
+        batches = loader(examples, sampler, c, collate_fn=collate_raw if examples.raw else None)
         validation = Validation(source(c, validation=True), c)
     git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).parent,
                          text=True, capture_output=True).stdout.strip() or "unknown"
@@ -253,7 +270,13 @@ def train(c):
             factor = (step / warm if step <= warm else
                       (1 + math.cos(math.pi * (step-warm-1) / max(1, c["steps"]-warm))) / 2)
             lr = optimizer.param_groups[0]["lr"] = c["lr"] * factor
-            batch = [x.to(device, non_blocking=True) for x in batch]
+            if examples.raw:
+                frames, sizes, _ = batch
+                batch = training_views(frames.to(device, non_blocking=True),
+                                       sizes.to(device, non_blocking=True), c,
+                                       step_generator(device, c["seed"], step))
+            else:
+                batch = [x.to(device, non_blocking=True) for x in batch]
             if cuda:
                 begin, end = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
                 begin.record(torch.cuda.current_stream(device))
