@@ -68,7 +68,7 @@ def cpu_threads():
     torch.set_num_threads(previous)
 
 
-def test_eval_and_plots(tmp_path, monkeypatch, cpu_threads):
+def test_eval_and_plots(tmp_path, monkeypatch, cpu_threads, capsys):
     monkeypatch.syspath_prepend(str(SCRIPTS))
     import depth_eval
     import depth_plots
@@ -109,14 +109,21 @@ def test_eval_and_plots(tmp_path, monkeypatch, cpu_threads):
     assert set(results["align"]) == {"none", "median", "affine_inv"}
     assert set(results.n_images) == {4}
     assert np.isfinite(results[depth_eval.METRICS]).all().all()
-    assert set(pd.read_csv(out / "per_image.csv").frame_index) == {0, 4, 6, 10}
+    stdout = capsys.readouterr().out
+    assert "AbsRel" in stdout and "relief_rmse (mm)" in stdout
+    per_image = pd.read_csv(out / "per_image.csv")
+    for table in (per_image, results):
+        plane = table[table.model == "plane"]
+        np.testing.assert_allclose(plane.relief_rmse, plane.relief_gt_rms)
+        assert (plane.relief_corr == 0).all()
+    assert set(per_image.frame_index) == {0, 4, 6, 10}
     assert set(pd.read_csv(out / "cost.csv").model) == names
     assert json.loads((out / "config.json").read_text())["frame_indices"] == [0, 4, 6, 10]
     fits = depth_eval.calibrate(depth_eval.DepthFrames(visits), [0, 4, 6, 10], None, "cpu", 2)
     for visit in visits:
         np.testing.assert_allclose([fits[visit]["s"], fits[visit]["t"]], [.5, .25], atol=.001)
     depth_plots.main(["--results", str(out)])
-    for name in ["absrel", "d1", "cost", "relative_degradation"]:
+    for name in ["absrel", "d1", "cost", "relative_degradation", "relief_vs_severity", "relief_corr_vs_severity"]:
         for ext in ["png", "pdf"]:
             assert (out / f"{name}.{ext}").stat().st_size > 1000
 

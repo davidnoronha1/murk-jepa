@@ -150,7 +150,11 @@ class DepthValidation:
         for sev, (raw, median) in scores.items():
             raw = raw.compute()
             metrics[f"val_absrel_s{sev}"] = raw["absrel"]
+            metrics[f"val_relief_s{sev}"] = raw["relief_rmse"]
             metrics[f"val_d1_s{sev}"] = raw["d1"]
             metrics[f"val_absrel_median_s{sev}"] = median.compute()["absrel"]
-        metrics["val_score"] = float(np.mean([metrics[f"val_absrel_s{s}"] for s in scores]))
+        metrics["val_score"] = float(np.mean([
+            (metrics[f"val_absrel_s{s}"] + metrics[f"val_relief_s{s}"] / 0.1) / 2
+            for s in scores
+        ]))
         return metrics

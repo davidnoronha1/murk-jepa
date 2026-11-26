@@ -13,12 +13,12 @@ import torch.nn.functional as F
 from torch import nn
 
 from murkjepa.depth.cache import DepthFrames
-from murkjepa.depth.metrics import depth_metrics
+from murkjepa.depth.metrics import DEPTH_METRICS, depth_metrics
 from murkjepa.depth.teacher import DepthAnythingTeacher, align_inverse_depth, to_metric
 from murkjepa.eval.compute import profile
 
 HW = (336, 448)
-METRICS = ["absrel", "sqrel", "rmse", "log_rmse", "d1", "d2", "d3"]
+METRICS = list(DEPTH_METRICS)
 TEACHERS = ("teacher", "teacher_clean")
 
 
@@ -231,8 +231,11 @@ def main(argv=None):
     config = vars(args) | {"out": str(out), "frame_indices": ids, "clean_visit_calibration": fits}
     (out / "config.json").write_text(json.dumps(config, indent=2))
     main_rows = (results["align"] == np.where(results.model.isin(TEACHERS), "affine_inv", "none"))
-    print(results[main_rows & ~results.held_out].pivot(index="model", columns="severity", values="absrel")
-          .to_string(float_format=lambda x: f"{x:.4f}"))
+    headline = results[main_rows & ~results.held_out]
+    for metric, label, scale in [("absrel", "AbsRel", 1), ("relief_rmse", "relief_rmse (mm)", 1000)]:
+        print(label)
+        table = headline.pivot(index="model", columns="severity", values=metric) * scale
+        print(table.to_string(float_format=lambda x: f"{x:.4f}"))
 
 
 if __name__ == "__main__":

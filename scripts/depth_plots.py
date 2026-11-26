@@ -39,6 +39,8 @@ def curves(results, colors, out, metric, ylabel, name):
             style = (0, (4, 2, 1, 2)) if oracle and held else "--" if oracle or held else "-"
             ax.plot(data.severity, y, color=colors[model], ls=style, marker="s" if held else "o",
                     ms=4, label=label)
+    if metric == "relief_mm":
+        ax.axhline(results.relief_gt_rms.mean() * 1000, color="0.3", ls="--", label="flat plane (no relief)")
     ax.axvspan(5.5, 8.4, color="0.93", zorder=0)
     ax.set(xlabel="Murk severity", ylabel=ylabel, xticks=range(9), xlim=(-.3, 8.3))
     ax.grid(alpha=.3)
@@ -54,18 +56,23 @@ def main(argv=None):
     out = args.out or args.results
     out.mkdir(parents=True, exist_ok=True)
     results = pd.read_csv(args.results / "results.csv")
+    results["relief_mm"] = 1000 * results.relief_rmse
     cost = pd.read_csv(args.results / "cost.csv")
     main_align = results["align"] == np.where(results.model.isin(TEACHERS), "affine_inv", "none")
     main_rows = results.loc[main_align & ~results.held_out].merge(cost, on="model", validate="many_to_one")
     selected = results[main_align | (results.model.isin(TEACHERS) & (results["align"] == "median"))]
     colors = {m: PALETTE[i % len(PALETTE)] for i, m in enumerate(selected.model.unique())}
     curves(selected, colors, out, "absrel", "AbsRel", "absrel")
+    curves(selected, colors, out, "relief_mm", "Relief RMSE (mm)", "relief_vs_severity")
+    curves(selected, colors, out, "relief_corr", "Relief correlation", "relief_corr_vs_severity")
     curves(selected, colors, out, "d1", "Fraction with δ < 1.25", "d1")
     curves(selected, colors, out, "absrel", "AbsRel / clean AbsRel", "relative_degradation")
 
-    fig, axes = plt.subplots(2, 3, figsize=(12, 7), sharey=True)
-    for axes_row, field, label in zip(axes, ["params", "latency_ms_bs1"], ["Parameters", "Batch-1 latency (ms)"]):
-        for ax, severity in zip(axes_row, [0, 5, 8]):
+    fig, axes = plt.subplots(2, 6, figsize=(21, 7), sharey="row")
+    costs = [("params", "Parameters"), ("latency_ms_bs1", "Batch-1 latency (ms)")]
+    panels = [(severity, field, label) for severity in (0, 5, 8) for field, label in costs]
+    for axes_row, (metric, ylabel) in zip(axes, [("absrel", "AbsRel"), ("relief_mm", "Relief RMSE (mm)")]):
+        for ax, (severity, field, label) in zip(axes_row, panels):
             data = main_rows[main_rows.severity == severity]
             ax.set(xlabel=label, title=f"Severity {severity}", xscale="log")
             ax.grid(alpha=.3)
@@ -76,7 +83,7 @@ def main(argv=None):
             if data.empty:
                 ax.text(.5, .5, "No observations", transform=ax.transAxes, ha="center")
             for row in data.to_dict("records"):
-                x, y, model = row[field], row["absrel"], row["model"]
+                x, y, model = row[field], row[metric], row["model"]
                 if not np.isfinite([x, y]).all():
                     continue
                 # Zero parameters have no log coordinate. Use the labelled margin.
@@ -86,7 +93,7 @@ def main(argv=None):
                 ax.scatter(*pos, color=colors[model], transform=transform)
                 ax.annotate(model + (" (0)" if zero else ""), pos, xycoords=transform,
                             xytext=(3, 4), textcoords="offset points", fontsize=7)
-        axes_row[0].set_ylabel("AbsRel")
+        axes_row[0].set_ylabel(ylabel)
     save(fig, out, "cost")
 
 

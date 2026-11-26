@@ -118,8 +118,10 @@ def test_train_resume(setup):
         for s in c["val_severities"]:
             assert 0 <= float(row[f"val_d1_s{s}"]) <= 1
             assert float(row[f"val_absrel_median_s{s}"]) >= 0
-        assert float(row["val_score"]) == pytest.approx(np.mean([float(row[f"val_absrel_s{s}"])
-                                                                 for s in c["val_severities"]]))
+            assert float(row[f"val_relief_s{s}"]) >= 0
+        expected = [(float(row[f"val_absrel_s{s}"]) + float(row[f"val_relief_s{s}"]) / .1) / 2
+                    for s in c["val_severities"]]
+        assert float(row["val_score"]) == pytest.approx(np.mean(expected))
     best = min(evaluated, key=lambda row: float(row["val_score"]))
     best_ck = torch.load(c["out"] / "best.pt", weights_only=True)
     assert best_ck["step"] == int(best["step"]) and best_ck["best"] == float(best["val_score"])

@@ -69,6 +69,8 @@ def test_alignment(tensor):
                                         corrupted[0, :2, :2] > 0)).all()
     result = depth_metrics(1 / x[0], ref[0], ref[0] > 0, align="affine_inv")
     assert result["absrel"] < 1e-9
+    assert result["relief_rmse"] < 1e-9
+    assert result["relief_corr"] == pytest.approx(1)
 
 
 def test_metrics_and_accumulation():
@@ -77,12 +79,35 @@ def test_metrics_and_accumulation():
     first = depth_metrics(p, g, g > 0)
     assert first == pytest.approx(dict(absrel=.5, sqrel=.5, rmse=math.sqrt(.5),
                                        log_rmse=math.log(2) / math.sqrt(2),
-                                       d1=.5, d2=.5, d3=.5, n=2))
+                                       d1=.5, d2=.5, d3=.5, relief_rmse=0., relief_corr=0., relief_gt_rms=0., n=2))
     acc = MetricAccumulator()
     acc.update(first)
     acc.update(depth_metrics(2 * g, g, g == 1, align="median"))
     acc.update(depth_metrics(p, g, g < 0))
     assert acc.compute()["count"] == 2 and acc.compute()["absrel"] == .25
+
+
+def test_relief_on_masked_pixels():
+    y, x = np.indices((9, 13))
+    valid = (x + 2 * y) % 3 != 0
+    gt = 2 + .07 * np.cos(x * y)
+    plane = 1 + .02 * x - .03 * y
+    pred = gt + plane
+    pred[~valid] = 40
+    same = depth_metrics(pred, gt, valid)
+    assert same["relief_rmse"] == pytest.approx(0, abs=1e-12)
+    assert same["relief_corr"] == pytest.approx(1)
+    flat = depth_metrics(plane, gt, valid)
+    assert flat["relief_rmse"] == pytest.approx(flat["relief_gt_rms"])
+    assert flat["relief_gt_rms"] > 0
+    assert flat["relief_corr"] == 0
+    scaled = depth_metrics(2 * gt, gt, valid, align="median")
+    assert scaled["relief_rmse"] == pytest.approx(0, abs=1e-12)
+    acc = MetricAccumulator()
+    acc.update(same)
+    acc.update(flat)
+    for key in ("relief_rmse", "relief_corr", "relief_gt_rms"):
+        assert acc.compute()[key] == pytest.approx((same[key] + flat[key]) / 2)
 
 
 @pytest.mark.parametrize("pretrained", [False, True])

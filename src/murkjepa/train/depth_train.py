@@ -109,6 +109,8 @@ def train_depth(c):
         if any(c[k] != v for k, v in ck["config"].items() if k not in mutable):
             raise ValueError("Resume config differs from the checkpoint's training settings")
         start, gpu_seconds, best = ck["step"], ck["gpu_seconds"], ck["best"]
+        if ck.get("score_version", 1) == 1:
+            best = math.inf  # Legacy AbsRel scores use a different scale.
         if c["steps"] < start:
             raise ValueError("Step budget is below the checkpoint step")
         if start == c["steps"]:
@@ -129,7 +131,7 @@ def train_depth(c):
     fields = ("step lr loss silog grad samples_seen gpu_seconds wall_seconds_per_step "
               "data_wait_seconds_per_step params val_score").split()
     for severity in c["val_severities"]:
-        fields.extend(f"val_{key}_s{severity}" for key in ("absrel", "d1", "absrel_median"))
+        fields.extend(f"val_{key}_s{severity}" for key in ("absrel", "d1", "absrel_median", "relief"))
     out.mkdir(parents=True, exist_ok=True)
     if start and csv_path.exists():
         _truncate_metrics(csv_path, fields, start)
@@ -187,7 +189,7 @@ def train_depth(c):
                 improved = metrics["val_score"] < best
                 best = min(best, metrics["val_score"])
                 state = dict(config=c, step=step, samples_seen=metrics["samples_seen"],
-                             gpu_seconds=gpu_seconds, best=best, git_hash=git_hash,
+                             gpu_seconds=gpu_seconds, best=best, score_version=2, git_hash=git_hash,
                              rng=torch.get_rng_state(), cuda_rng=torch.cuda.get_rng_state(device) if cuda else None,
                              model=model.state_dict(), optimizer=optimizer.state_dict())
                 if improved:

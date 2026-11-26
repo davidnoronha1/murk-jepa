@@ -7,7 +7,30 @@ import torch
 from .teacher import align_inverse_depth, to_metric
 
 
-_KEYS = ("absrel", "sqrel", "rmse", "log_rmse", "d1", "d2", "d3")
+DEPTH_METRICS = ("absrel", "sqrel", "rmse", "log_rmse", "d1", "d2", "d3",
+                 "relief_rmse", "relief_corr", "relief_gt_rms")
+
+
+def _relief_metrics(pred, gt, mask):
+    # Centering fits the intercept. The shared design has two independent
+    # right-hand sides, and pinv also handles collinear or single-pixel masks.
+    coords = mask.nonzero().double()
+    coords -= coords.mean(dim=0)
+    depths = torch.stack((pred, gt), dim=1)
+    centered = depths - depths.mean(dim=0)
+    residual = centered - coords @ (torch.linalg.pinv(coords) @ centered)
+    p, g = residual.unbind(dim=1)
+    rmse = (p - g).square().mean().sqrt()
+    gt_rms = g.square().mean().sqrt()
+
+    residual = residual - residual.mean(dim=0)
+    rms = residual.square().mean(dim=0).sqrt()
+    # A fitted plane has only roundoff left and no measurable correlation.
+    tol = 32 * torch.finfo(depths.dtype).eps * depths.abs().amax(dim=0)
+    denom = rms.prod().clamp_min(torch.finfo(rms.dtype).tiny)
+    corr = (residual[:, 0] * residual[:, 1]).mean() / denom
+    corr = torch.where((rms > tol).all(), corr.clamp(-1, 1), 0.)
+    return rmse, corr, gt_rms
 
 
 @torch.no_grad()
@@ -29,7 +52,7 @@ def depth_metrics(pred, gt, valid, align="none"):
         mask &= torch.isfinite(p)
     p, g = p[mask], g[mask]
     if not g.numel():
-        return dict.fromkeys(_KEYS, math.nan) | {"n": 0}
+        return dict.fromkeys(DEPTH_METRICS, math.nan) | {"n": 0}
     if align == "median":
         p = p * (g.quantile(0.5) / p.quantile(0.5).clamp_min(1e-12))
     p = p.clamp(0.05, 50.)
@@ -37,8 +60,9 @@ def depth_metrics(pred, gt, valid, align="none"):
     ratio = torch.maximum(p / g, g / p)
     values = ((err.abs() / g).mean(), (err.square() / g).mean(),
               err.square().mean().sqrt(), (p.log() - g.log()).square().mean().sqrt(),
-              *((ratio < 1.25 ** k).double().mean() for k in (1, 2, 3)))
-    return {key: v.item() for key, v in zip(_KEYS, values)} | {"n": g.numel()}
+              *((ratio < 1.25 ** k).double().mean() for k in (1, 2, 3)),
+              *_relief_metrics(p, g, mask))
+    return {key: v.item() for key, v in zip(DEPTH_METRICS, values)} | {"n": g.numel()}
 
 
 class MetricAccumulator:
@@ -46,12 +70,12 @@ class MetricAccumulator:
 
     def __init__(self):
         self.count = 0
-        self.sums = dict.fromkeys(_KEYS, 0.)
+        self.sums = dict.fromkeys(DEPTH_METRICS, 0.)
 
     def update(self, metrics):
         if metrics["n"]:
             self.count += 1
-            for key in _KEYS:
+            for key in DEPTH_METRICS:
                 self.sums[key] += metrics[key]
 
     def compute(self):

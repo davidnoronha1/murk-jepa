@@ -107,7 +107,7 @@ Calibration convention (verified on all 17 visits: 0.3 px rectified |dy|, median
 
 ### depth.losses / depth.metrics
 - `losses.silog(pred_log (B,1,H,W), target (B,1,H,W) metres, valid bool, lam=0.85)`; `losses.gradient_matching(pred_log, target, valid, scales=4)`; `losses.depth_loss(pred_log, target, valid, w_grad=0.5) -> (loss, logs dict)`.
-- `metrics.depth_metrics(pred (H,W), gt (H,W), valid, align="none"|"median"|"affine_inv") -> dict(absrel, sqrel, rmse, log_rmse, d1, d2, d3, n)` per image (numpy or torch). `affine_inv` fits scale+shift in inverse depth (via `align_inverse_depth`) before scoring; `median` scales by median ratio.
+- `metrics.depth_metrics(pred (H,W), gt (H,W), valid, align="none"|"median"|"affine_inv") -> dict(absrel, sqrel, rmse, log_rmse, d1, d2, d3, relief_rmse, relief_corr, relief_gt_rms, n)` per image (numpy or torch). `affine_inv` fits scale+shift in inverse depth (via `align_inverse_depth`) before scoring; `median` scales by median ratio.
 
 ### models.depth_net
 - `DepthNet(encoder: SmallCNN, decoder_ch=64, init_depth=2.0)`: `forward(x (B,3,H,W) in [0,1], any H,W) -> log-depth (B,1,H,W)`. ImageNet normalisation inside. Taps the SmallCNN stem and each stage (/2, /2, /4, /8, /16), light U-Net/FPN decoder (depthwise-separable convs, bilinear upsampling), output bias initialised to `log(init_depth)`. `predict_depth(x) -> exp(forward(x))`.
@@ -118,10 +118,14 @@ Calibration convention (verified on all 17 visits: 0.3 px rectified |dy|, median
 - `murk_view(img (3,H,W) float, depth (H,W) float dense, severity, seed, held_out=False) -> (3,H,W)`: deterministic murk used by validation/eval (severity 0 = identity).
 
 ### train.depth_train
-- `train_depth(c) -> Path(last.pt)`; config `configs/depth_base.yaml` (overrides `key=value`), entry `scripts/train_depth.py --config ... key=value ...`. Checkpoint dict: `config, step, model (DepthNet state_dict), optimizer, best, rng, cuda_rng, gpu_seconds, git_hash`. `best.pt` minimises `val_score` = mean stereo AbsRel over validation severities (0,4,8).
+- `train_depth(c) -> Path(last.pt)`; config `configs/depth_base.yaml` (overrides `key=value`), entry `scripts/train_depth.py --config ... key=value ...`. Checkpoint dict: `config, step, model (DepthNet state_dict), optimizer, best, score_version, rng, cuda_rng, gpu_seconds, git_hash`. `best.pt` minimises `val_score` over validation severities (default 0,4,8).
 - `load_depth_student(path, device="cpu") -> DepthNet` (eval mode) — rebuilds via `build_depth_net(c["model_size"], c["decoder_ch"])`.
 
 ### Depth evaluation (`scripts/depth_eval.py`)
 - Inputs: `--cache-dirs` (test-site visit dirs), `--stride` (frame subsampling, default 10), `--severities 0..8`, `--held-out` (also run held-out params at severities 1..8), `--models` list of specs: `student:<name>=<ckpt>`, `teacher` (DA-V2 Small on the murky input), `plane` (constant depth = frame altitude), `teacher_clean` (teacher on the clean input; upper reference, severity-independent).
 - Murky input = `murk_view(image, fused_depth, severity, seed=hash(frame_index, severity, held_out))` — identical across models. Ground truth = stereo (valid = stereo>0).
 - Metrics per image via `depth_metrics` with align ∈ {`none`, `median`, `affine_inv`} (teacher only gets `affine_inv`/`median` since it is relative); averaged per (model, severity, held_out, align). Output: long-form `results.csv` + `per_image.csv` + `cost.csv` (params, GFLOPs, latency bs1 at 336×448 via `eval.compute.profile`).
+
+After alignment, each image's prediction and stereo GT are independently detrended by a least-squares plane in pixel coordinates on the same valid pixels. `relief_rmse` measures RMS residual error in metres. `relief_corr` measures Pearson correlation between residuals and is zero when either has zero variance to numerical precision. `relief_gt_rms` gives the relief RMSE of a flat-plane prediction in metres. Empty masks yield NaN metrics.
+
+Validation logs unaligned relief RMSE as `val_relief_s{sev}`. The checkpoint score `val_score` averages `(val_absrel_s{sev} + val_relief_s{sev} / 0.1) / 2` across severities, using 10 cm as the relief error scale. Resuming a legacy checkpoint starts best-score tracking at the first validation under the new formula.
