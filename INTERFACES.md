@@ -77,3 +77,38 @@ HF_HUB_OFFLINE=1 PYTHONPATH=src .venv/bin/python scripts/train.py --config confi
 - `distill_contrastive` uses a linear projection and averages student-to-teacher and teacher-to-student cross-entropy on the batch cosine similarities. The temperature starts at `temperature=0.07` and stays fixed unless `learnable_temperature=true`.
 - `teacher_params` counts frozen teacher parameters. Cumulative `teacher_gpu_seconds` measures clean-target preprocessing and forward time within `gpu_seconds`. Both timing counters resume from the checkpoint and are zero on CPU.
 - For either distillation checkpoint, `ckpt:<path>` returns the normalized student descriptor (256 dimensions by default). `ckpt_pred:<path>` applies the saved prediction head and returns the normalized teacher-space descriptor. The two extractors have distinct feature-cache keys.
+
+## Murk-Depth (monocular depth under murk) — `murkjepa.depth`
+
+Units and frames: **depth = metres, planar Z along the LEFT camera's optical axis, in the ORIGINAL (unrectified, distorted) left image**, at `SealocDataset(frame="full", size=S)` resolution (default S=336 → H,W = 336,448). **Invalid = 0.** Images are RGB. Default cache root: `data/cache/depth` (outside the repo).
+
+Calibration convention (verified on all 17 visits: 0.3 px rectified |dy|, median stereo Z / DVL altitude ≈ 1.00): join `cameras.camera_sensor_id → camera_sensors.sensor_id → sensor_calibration_id → camera_calibrations`. Distortion vector in OpenCV order `(k1,k2,p1,p2,k3)`. Right sensor has `master_sensor_id` = left sensor. For `cv2.stereoRectify` use `R = sensor_rotation` (as given, NOT transposed) and `T = -R @ sensor_location` (shape (3,1)). Baseline = |sensor_location| ≈ 0.0705 m.
+
+### depth.stereo
+- `StereoCalib` (frozen dataclass): `K1, d1, K2, d2, R, T, size=(W,H), baseline`.
+- `load_stereo_index(data_root) -> pd.DataFrame`: one row per LEFT frame (master) that has a registered pose: `image_label, right_label, visit (camera_group_label), site, left_path, right_path (absolute str or None), left_sensor_id, right_sensor_id, altitude, backscatter, timestamp`. Row order == `SealocDataset(data_root, visits=[visit], frame="full")` order for each visit.
+- `calib_for(data_root, left_sensor_id, right_sensor_id) -> StereoCalib` (memoised).
+- `SGBMParams` dataclass (defaults: block 5, num_disp 160, P1 8·b², P2 32·b², uniqueness 10, speckle_window 100, speckle_range 2, disp12_max_diff 1, lr_tol 1.0 px, clahe 2.0/8×8, z_range (0.3, 8.0), min_count 3).
+- `stereo_depth(left_bgr, right_bgr, calib, out_hw, params=SGBMParams()) -> (depth float32 (H,W), stats dict(valid_frac, median_depth))`: rectify → CLAHE gray → SGBM_3WAY left + right matchers → left-right consistency → Z = f_rect·B/d → back-project valid rectified pixels, rotate into the original left camera (`R1.T @ X`), project with `K1,d1` (`cv2.projectPoints`), rescale to `out_hw`, per-output-pixel **median** Z over ≥ `min_count` points, else 0.
+
+### depth.cache
+- `build_visit_cache(data_root, visit, size=336, cache_root=DEFAULT, num_workers=8, stride=1) -> Path` → directory `<cache_root>/<visit>_s<size>/` (atomic: build in tmp dir, rename; skip if `done` exists) containing:
+  - `images.npy` uint8 (N,3,H,W) — identical to `SealocDataset(frame="full", size).image(i)` × 255;
+  - `stereo.npy` float16 (N,H,W);
+  - `frames.csv` (`index, image_label, visit, site, timestamp, altitude, backscatter, valid_frac, stereo_median`);
+  - `intrinsics.json` (`fx, fy, cx, cy` scaled to (H,W), `dist` (k1,k2,p1,p2,k3), `H, W`, `orig_W, orig_H`, `baseline`);
+  - `done`.
+  - Added later by `scripts/build_teacher_cache.py`: `teacher_disp.npy` float16 (raw relative inverse depth), `teacher_align.npy` float32 (N,2) = (s,t), `teacher_depth.npy` float16 metric-aligned teacher, `fused.npy` float16 (stereo where valid, else teacher_depth; always > 0).
+- `DepthFrames(visit_dirs: list[Path])`: concatenated read-only memmap view; picklable (reopens memmaps in workers). `__len__`, `image(i) -> np.uint8 (3,H,W)`, `stereo(i) -> np.float32 (H,W)`, `fused(i) / teacher_depth(i) -> np.float32 (H,W) | None`, `frames` (concatenated DataFrame with `visit_dir` column), `intrinsics` (of the first dir), `hw`.
+
+### depth.teacher
+- `DepthAnythingTeacher(model_id="depth-anything/Depth-Anything-V2-Small-hf", input_short=518, device="cuda")` (Apache-2.0). `__call__(img (B,3,H,W) float [0,1] RGB) -> (B,H,W) float32` relative **inverse** depth (larger = nearer) at the input H,W. Internally: resize so short side = `input_short`, each dim rounded to a multiple of 14; ImageNet normalisation; bf16/fp16 autocast on CUDA; bilinear upsample back. `.model` is the `nn.Module`.
+- `align_inverse_depth(disp, ref_depth, valid, iters=3) -> (s, t)` robust least squares fit `s·disp + t ≈ 1/ref_depth` on valid pixels (IRLS/trimmed). `to_metric(disp, s, t, min_depth=0.3, max_depth=10.) -> depth = 1 / clamp(s·disp+t, 1/max, 1/min)`. Torch and numpy inputs both accepted (single image (H,W) or batch (B,H,W) → s,t per image).
+
+### depth.losses / depth.metrics
+- `losses.silog(pred_log (B,1,H,W), target (B,1,H,W) metres, valid bool, lam=0.85)`; `losses.gradient_matching(pred_log, target, valid, scales=4)`; `losses.depth_loss(pred_log, target, valid, w_grad=0.5) -> (loss, logs dict)`.
+- `metrics.depth_metrics(pred (H,W), gt (H,W), valid, align="none"|"median"|"affine_inv") -> dict(absrel, sqrel, rmse, log_rmse, d1, d2, d3, n)` per image (numpy or torch). `affine_inv` fits scale+shift in inverse depth (via `align_inverse_depth`) before scoring; `median` scales by median ratio.
+
+### models.depth_net
+- `DepthNet(encoder: SmallCNN, decoder_ch=64, init_depth=2.0)`: `forward(x (B,3,H,W) in [0,1], any H,W) -> log-depth (B,1,H,W)`. ImageNet normalisation inside. Taps the SmallCNN stem and each stage (/2, /2, /4, /8, /16), light U-Net/FPN decoder (depthwise-separable convs, bilinear upsampling), output bias initialised to `log(init_depth)`. `predict_depth(x) -> exp(forward(x))`.
+- `build_depth_net(size in {"1m","3m","5m","15m"}, decoder_ch=None) -> DepthNet` (reuses `build_encoder` widths; total params reported in the docstring table).
