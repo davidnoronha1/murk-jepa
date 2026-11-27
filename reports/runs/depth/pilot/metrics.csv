@@ -1,0 +1,2 @@
+step,lr,loss,silog,grad,samples_seen,gpu_seconds,wall_seconds_per_step,data_wait_seconds_per_step,params,val_score,val_absrel_s0,val_d1_s0,val_absrel_median_s0,val_relief_s0,val_absrel_s4,val_d1_s4,val_absrel_median_s4,val_relief_s4,val_absrel_s8,val_d1_s8,val_absrel_median_s8,val_relief_s8
+50,0.001,0.071495920419693,0.04897135868668556,0.04504912346601486,1600,17.034530754089356,1.8333373749200108,1.491588141560278,3599416,,,,,,,,,,,,,
