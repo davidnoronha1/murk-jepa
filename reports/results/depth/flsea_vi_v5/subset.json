@@ -1,0 +1,969 @@
+{
+  "dataset": {
+    "ownerSlug": "viseaonlab",
+    "datasetSlug": "flsea-vi",
+    "datasetVersionNumber": 5
+  },
+  "frames": [
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233043808665497",
+      "frame_index": 45,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233043808665497.tiff",
+        "bytes": 663168,
+        "sha256": "8c8e7a50970648a4a276552fbe30c3d680f12445b4da0ac63b7503b99df3158e"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233043808665497_SeaErra_abs_depth.tif",
+        "bytes": 2058025,
+        "sha256": "fbf8121f4cce3b75ee777783889f3694740475136497d18c154345bdc9be4da1"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233043898642013",
+      "frame_index": 135,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233043898642013.tiff",
+        "bytes": 575624,
+        "sha256": "c86686c815f46e48f57d8875998da76b45ecbcfe1ca0e8e0268fe76d7f7f0996"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233043898642013_SeaErra_abs_depth.tif",
+        "bytes": 2006661,
+        "sha256": "63df51f1323fe6059661bb8b137541e175b644b6eb398e6c18ca1a6781de9689"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233043989790986",
+      "frame_index": 226,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233043989790986.tiff",
+        "bytes": 720116,
+        "sha256": "b3ffc21936f85d4ba5314365ad69dd92189c53d88572633c72dbb652b434fc3c"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233043989790986_SeaErra_abs_depth.tif",
+        "bytes": 2432148,
+        "sha256": "245cb1fd0de8b3089733e00ae514bbeb4f8a7a66374ab82494f48df7ad6507c3"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233044079715919",
+      "frame_index": 316,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233044079715919.tiff",
+        "bytes": 748348,
+        "sha256": "9a78c19a57f487685cbb2e831ff7fa754414aea86ca3b3eb7de93989d42d11ba"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233044079715919_SeaErra_abs_depth.tif",
+        "bytes": 2437762,
+        "sha256": "001c1ec17ab286310ce84ecc5f8f2707370ba413602781178f107a1b4e12a243"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233044170781474",
+      "frame_index": 407,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233044170781474.tiff",
+        "bytes": 794264,
+        "sha256": "db17527317844a9183856a8897463f926b3cce12f80378bf69b59405431a1b48"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233044170781474_SeaErra_abs_depth.tif",
+        "bytes": 2419866,
+        "sha256": "6be4be1ee4af880bc10bcae552d405b73c096091307b62a9ffed5ffe27900fad"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233044260651827",
+      "frame_index": 497,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233044260651827.tiff",
+        "bytes": 680302,
+        "sha256": "e9841560acd2505190deaf7428068b30da2f4ebb09097c774a4ded6b929251b7"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233044260651827_SeaErra_abs_depth.tif",
+        "bytes": 2462487,
+        "sha256": "ae4a06f8ea3df939356c62d577316628964d7cf97f53eea2f0674ae20dfd92e9"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233044351780369",
+      "frame_index": 588,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233044351780369.tiff",
+        "bytes": 748816,
+        "sha256": "4868efd4947b7bfa9b30d8ebc8fbbc6bcf402d23cb1e48d62ca0e9594f9c0d4f"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233044351780369_SeaErra_abs_depth.tif",
+        "bytes": 2417575,
+        "sha256": "3c9aa12b2493c848f7512dcd09bc43b2d694b7c0755f33f14f71a9f0cdbece6d"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233044441768160",
+      "frame_index": 678,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233044441768160.tiff",
+        "bytes": 934136,
+        "sha256": "9fb702d09b1ca03b46b048f58027ec5e63142a8d41494d4ae22f026740159876"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233044441768160_SeaErra_abs_depth.tif",
+        "bytes": 2237900,
+        "sha256": "613081b42d736784097d610268cd4f32fd81ce71f40a535d168da2f04883a6c0"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233044531628277",
+      "frame_index": 768,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233044531628277.tiff",
+        "bytes": 1090178,
+        "sha256": "e2e3d6a0b494a5c7bc8b2fd2d099af361ed7bf737f11eeb6d2273d06b5e50168"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233044531628277_SeaErra_abs_depth.tif",
+        "bytes": 2303771,
+        "sha256": "6a60ba509d5eb8de3ae54aced92ceaaef07a4a5d4eb6b2961298c30de725b556"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233044622739673",
+      "frame_index": 859,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233044622739673.tiff",
+        "bytes": 1080272,
+        "sha256": "bc7d03914bf2dd1c960fd226b2af14fda0e4fdefc57d399320938ea6e9defeff"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233044622739673_SeaErra_abs_depth.tif",
+        "bytes": 2400206,
+        "sha256": "e2b8a718b8eba98192995a1b220632adec5f486476ed04d586009c93e867d1cb"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233044712637272",
+      "frame_index": 949,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233044712637272.tiff",
+        "bytes": 877694,
+        "sha256": "dc3a4275f93ca9e83a93d758ce1a8bd1b355c41d2ae1ddbef388e9304a1a0612"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233044712637272_SeaErra_abs_depth.tif",
+        "bytes": 1522038,
+        "sha256": "f3fbcd56ac7c56a40c50b2a1174929bb609f1fb2407df8bdca5c55c3a65f2879"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233044803717070",
+      "frame_index": 1040,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233044803717070.tiff",
+        "bytes": 970582,
+        "sha256": "14d91a317f8b8197cbbacc4a5508b23251f2333fb9a2f5932e048415e128271f"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233044803717070_SeaErra_abs_depth.tif",
+        "bytes": 2177747,
+        "sha256": "0eda3bd8fcd80ca6b1754c064edd455d7f8bc35ef6d39d4b6c60cf60f20e93e5"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233044893855932",
+      "frame_index": 1130,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233044893855932.tiff",
+        "bytes": 731134,
+        "sha256": "5a948175104c8719978fbfca3c25c59cbe9bf8f1171d27dbe0040c34eb3a31f4"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233044893855932_SeaErra_abs_depth.tif",
+        "bytes": 1014363,
+        "sha256": "9d63b1121349a054198e4001412cce1b75f7ffdbde5261658a5b23fc11aed21c"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233044984777930",
+      "frame_index": 1221,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233044984777930.tiff",
+        "bytes": 1085182,
+        "sha256": "50d020de77bd8d50edda6046ca21a19a9fa1aad765179ada46f0731c4fd1c5a8"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233044984777930_SeaErra_abs_depth.tif",
+        "bytes": 2260002,
+        "sha256": "9fb1e59cfbb9e8e0644719f6a0e052a283939cb8a8db4329569a2ddb91d58afb"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233045074668152",
+      "frame_index": 1311,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233045074668152.tiff",
+        "bytes": 964064,
+        "sha256": "27d8564965658e7b489b134efb11751b2d867ad3bf6f96482155bd824f90cd3e"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233045074668152_SeaErra_abs_depth.tif",
+        "bytes": 2023842,
+        "sha256": "c937c2c59208ff2d4ad32610c1f1261940cb6ca12f01ca5b7d524b360bb35d07"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233045165873861",
+      "frame_index": 1402,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233045165873861.tiff",
+        "bytes": 1008658,
+        "sha256": "2ce3dce2af39ef69e3921c15fed3d57f0d39fba4f99a932f1e4b192ac8ee1c7c"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233045165873861_SeaErra_abs_depth.tif",
+        "bytes": 2187679,
+        "sha256": "265089ea22ffc81d7db907bd6543a2517bdf0d17ab23eabc7893a93914124beb"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233045255796177",
+      "frame_index": 1492,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233045255796177.tiff",
+        "bytes": 971884,
+        "sha256": "25ce063e8ab6fd4d65fb00a678fb30255da6b70f3ab66d9a7b9d2d53bf8baa08"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233045255796177_SeaErra_abs_depth.tif",
+        "bytes": 1936578,
+        "sha256": "fc19242dc9c20b02b89cc5764419226fa102f11b6b3c9c509ab06a4a7376984d"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233045346632588",
+      "frame_index": 1583,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233045346632588.tiff",
+        "bytes": 877006,
+        "sha256": "4681559205be90d8580970a5c6aca05f16138fb512f0f1e03fa1cd3f0b292cfe"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233045346632588_SeaErra_abs_depth.tif",
+        "bytes": 1125959,
+        "sha256": "e361be08851c3854f82c9118f224c7bcc38abccc4cb933048fb50ab214699402"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233045436743906",
+      "frame_index": 1673,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233045436743906.tiff",
+        "bytes": 1084298,
+        "sha256": "5aae04243551b89c080a6eb8e4872ef5a9c49aac915f39d23c84c87dcb0c73ec"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233045436743906_SeaErra_abs_depth.tif",
+        "bytes": 1896779,
+        "sha256": "fb4cb6b21bae8600fdc07aa67822a8dbec8a8052f5b3bce631d25479a90ad155"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233045527760851",
+      "frame_index": 1764,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233045527760851.tiff",
+        "bytes": 1061336,
+        "sha256": "e06e480b1c2ae7eca2d703069b307fee3a6060bf74664b641c15d171dc324729"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233045527760851_SeaErra_abs_depth.tif",
+        "bytes": 2318214,
+        "sha256": "648ac2097704fae1b3d6045902a790473d49995087d92b4b9984fb34b25ce93b"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233045617701163",
+      "frame_index": 1854,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233045617701163.tiff",
+        "bytes": 1069986,
+        "sha256": "0367509c94163f2c2dfe2b56d5b04f9084cf5a580dd2305d3756e134553c7fed"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233045617701163_SeaErra_abs_depth.tif",
+        "bytes": 2025028,
+        "sha256": "b3bf4531de6f9bf651172fb9342da119775def1d3af416099a0971d8c3be2647"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233045708718686",
+      "frame_index": 1945,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233045708718686.tiff",
+        "bytes": 1067362,
+        "sha256": "b465b8bb53660a543d38d8ff69d059c879f1263f2e348bb43c02b4cb7c9d3d05"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233045708718686_SeaErra_abs_depth.tif",
+        "bytes": 2450047,
+        "sha256": "0f339f5fecd833c5cbd13711b4a62de97784ac6368b8029820b22b01ab0e7213"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233045798736947",
+      "frame_index": 2035,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233045798736947.tiff",
+        "bytes": 1072414,
+        "sha256": "ceadd0c359c303a43b2baac7834ff7fa487f4cf391b6b5b09718f95c1fb9e301"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233045798736947_SeaErra_abs_depth.tif",
+        "bytes": 2408691,
+        "sha256": "2e0a34c12763b773f83c8d8a533106bd6e03bcd1585f19e18dd2889578ed66f3"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233045889707978",
+      "frame_index": 2126,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233045889707978.tiff",
+        "bytes": 687994,
+        "sha256": "d9b328d7c7171e7d0d01a02d7c5863fba39afeb0248f7d0eacc17cf12971deac"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233045889707978_SeaErra_abs_depth.tif",
+        "bytes": 2352421,
+        "sha256": "af70c35660fb3853f59c9c202a3d60740635f97731f978930f8e6b3f7eff6a17"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233045979701834",
+      "frame_index": 2216,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233045979701834.tiff",
+        "bytes": 868138,
+        "sha256": "c2965b85322fc0a6a24688ef2879e8f9f6cbc88cd60b467acccb1bc89815f12d"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233045979701834_SeaErra_abs_depth.tif",
+        "bytes": 2327406,
+        "sha256": "c3db3033e9e8c172c37605da98d07dc0568970890962fd1e9810cc690d59e74c"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233046069776642",
+      "frame_index": 2306,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233046069776642.tiff",
+        "bytes": 955882,
+        "sha256": "770223b4f6a15072b8a23b4de88a70e7154475533af3f8fe0ad720e6e5cd06c0"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233046069776642_SeaErra_abs_depth.tif",
+        "bytes": 2138632,
+        "sha256": "f4abc4ffd0f9b92e7fce6f4c3b40085feba6926b4b70b04fb515cf7d8b6f5f58"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233046160627379",
+      "frame_index": 2397,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233046160627379.tiff",
+        "bytes": 781452,
+        "sha256": "1f2df06de60ac13fab4684755852d204c86a432077a0761e7fe0bb831ff328a0"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233046160627379_SeaErra_abs_depth.tif",
+        "bytes": 2383515,
+        "sha256": "a5906b1cff5d6d32ee355f49fe53f154bef363cc4b3f835fd1261b9ea2158d61"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233046250641818",
+      "frame_index": 2487,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233046250641818.tiff",
+        "bytes": 1004656,
+        "sha256": "d7c31ba74abef7800846bc7719fa74c13761e4ab1a3ee8f4d2ece232f3037f61"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233046250641818_SeaErra_abs_depth.tif",
+        "bytes": 2288410,
+        "sha256": "6a63fb7eaae550562829ce848ffe8459f70ee8819fe86ab3908a32d31c2f6da7"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233046341675587",
+      "frame_index": 2578,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233046341675587.tiff",
+        "bytes": 1024488,
+        "sha256": "73fd10e2c7a25a79f9479531fdc92eb8e67af1c12c1a72e347022b357e48ffc0"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233046341675587_SeaErra_abs_depth.tif",
+        "bytes": 2290716,
+        "sha256": "fee3d972a5cbf382ec35a1fad17db1d7b913d3c3d56b59def21af5ab2d245acf"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233046431692209",
+      "frame_index": 2668,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233046431692209.tiff",
+        "bytes": 747410,
+        "sha256": "acab09666da0f312b0918d1bfe60a6838b9b401aa19c28b3df65d2f62a491105"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233046431692209_SeaErra_abs_depth.tif",
+        "bytes": 1428536,
+        "sha256": "95eacc5fa7fc4877eee95d60fae3f8cec590aaccbeaa0534d019fb639d6e8436"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233046522693508",
+      "frame_index": 2759,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233046522693508.tiff",
+        "bytes": 988622,
+        "sha256": "6ae9e51af9e2bb228641cef59ea66fac02f49f79467388e19a56c383e9cd776d"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233046522693508_SeaErra_abs_depth.tif",
+        "bytes": 1972705,
+        "sha256": "4676a5820f539e805cf8be7728f685a88612824f84b2b2b5a2387c0d471a9f2a"
+      }
+    },
+    {
+      "sequence": "canyons/u_canyon",
+      "timestamp": "16233046612672188",
+      "frame_index": 2849,
+      "rgb": {
+        "path": "canyons/u_canyon/imgs/16233046612672188.tiff",
+        "bytes": 1094994,
+        "sha256": "c172a045d35c7836ba90bc4241d0ecfc8fcf283351ede1a6d52c65b6573747f5"
+      },
+      "depth": {
+        "path": "canyons/u_canyon/depth/16233046612672188_SeaErra_abs_depth.tif",
+        "bytes": 2390417,
+        "sha256": "bc56671f542bb0d183eb422cb1f97c84166d1a69c8966f40534104991f6ea86f"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026405795448",
+      "frame_index": 17,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026405795448.tiff",
+        "bytes": 1231202,
+        "sha256": "2192267d1ffcd401153c7f0a659d80a3e738de15f3a1b95d3196abb152b5187a"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026405795448_SeaErra_abs_depth.tif",
+        "bytes": 1421043,
+        "sha256": "ff1b7d43f4f0d6206453c3a7db14adf3a83148da8d99eabfe5e22491ad229337"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026439832709",
+      "frame_index": 51,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026439832709.tiff",
+        "bytes": 1223868,
+        "sha256": "5253f0aad72b929147814f681aa17690e1f625d8bb9301ebcb5951befe4b4307"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026439832709_SeaErra_abs_depth.tif",
+        "bytes": 1691176,
+        "sha256": "17d7b16fe89e3fe6928599a7e90cf807d72994060337f520c6b44ac7133d8442"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026473833656",
+      "frame_index": 85,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026473833656.tiff",
+        "bytes": 1151374,
+        "sha256": "3f46e7ebf417a7dcb1419802f997cf65be360e9ae24b7102d57a47e7ee30da08"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026473833656_SeaErra_abs_depth.tif",
+        "bytes": 1354091,
+        "sha256": "4e25c7006cf06e089116c2b9b41a5f9ae7f80f24e33395004142b0971612e87a"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026508925712",
+      "frame_index": 119,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026508925712.tiff",
+        "bytes": 1130380,
+        "sha256": "bd4fd799ebca64e4b218ea00ba8511aaac291a3d35a1eae143d61667e94065ff"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026508925712_SeaErra_abs_depth.tif",
+        "bytes": 1573382,
+        "sha256": "6b9fec6633e1eee153008a190575520397ff56b944de4698557d2413d4a92d4b"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026542806919",
+      "frame_index": 153,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026542806919.tiff",
+        "bytes": 993464,
+        "sha256": "9cc55b5754766ebcb83e56e40ce00aa0803ce97bcfb50223eb7b6eee2f648a9f"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026542806919_SeaErra_abs_depth.tif",
+        "bytes": 1350493,
+        "sha256": "f0389904cc2880cd6f2b35f492959d2b135ddcdc0c1f32b3ac96126903ad0431"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026576800516",
+      "frame_index": 187,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026576800516.tiff",
+        "bytes": 1017688,
+        "sha256": "406ffd3faedb95b9da401c08b338c4881b7711f906f93fb84f352da0ad79665f"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026576800516_SeaErra_abs_depth.tif",
+        "bytes": 1433230,
+        "sha256": "eea9d66214432e516150fcf4c46d58a95b54378d740f793d84bc4bab0c3c9890"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026610801036",
+      "frame_index": 221,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026610801036.tiff",
+        "bytes": 1081912,
+        "sha256": "54edbc64a71207f37fda6ae719129c6b18fd048027075b45d656e72fa38017de"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026610801036_SeaErra_abs_depth.tif",
+        "bytes": 1533531,
+        "sha256": "7a9f8165f8cd4cf958f29fa32d57af290ba8d235e92296e4faa9bd9ecb4f2c52"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026645832949",
+      "frame_index": 255,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026645832949.tiff",
+        "bytes": 1170686,
+        "sha256": "e19e7d05054c7f67531a25b4940a578fc6be59dffb7e96ff5a544ead9510be74"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026645832949_SeaErra_abs_depth.tif",
+        "bytes": 1636844,
+        "sha256": "bf025ff01738532fa687a4197cafa74a38d6846a55a8443d23e1d662e84a1936"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026681718166",
+      "frame_index": 289,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026681718166.tiff",
+        "bytes": 1084556,
+        "sha256": "768a63e791059ad547775c6f4b6326c3f06d784e5b2c9256ca8343226b54bee5"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026681718166_SeaErra_abs_depth.tif",
+        "bytes": 1540040,
+        "sha256": "4f2cec5b1cca3a46bad6964fa31600a086ad5b5138f6e2bd9fe177f3613a323e"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026715762615",
+      "frame_index": 323,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026715762615.tiff",
+        "bytes": 1094216,
+        "sha256": "f9c295afac270d41241fc88373ccc4337a4e40d1866f0ce2e919275453ac2b11"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026715762615_SeaErra_abs_depth.tif",
+        "bytes": 1501914,
+        "sha256": "8a7aa6fef1d4ad8c9ab231fc67af83542ce3455f03a2298d84f8e2730260665d"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026750665545",
+      "frame_index": 357,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026750665545.tiff",
+        "bytes": 1170016,
+        "sha256": "eb2c9cff1a4e9cbed24dbdb698f9f654ba07f8d457377a856c95508411fb9b95"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026750665545_SeaErra_abs_depth.tif",
+        "bytes": 1617439,
+        "sha256": "5fc5e5b6821f27bde9b1033580b4f129ce25c02baa9ae04cffbc802112ea5a72"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026786868494",
+      "frame_index": 392,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026786868494.tiff",
+        "bytes": 1105180,
+        "sha256": "621677222d7ddd71d41625ac7d3f7dde50c75be7965ee3146c257d0ac05a50e6"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026786868494_SeaErra_abs_depth.tif",
+        "bytes": 1640109,
+        "sha256": "dfd82ce5a8ecf42ecf63ccb5464f0267db180387ed97b2e8d1e8c9fb24c0f911"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026821048141",
+      "frame_index": 426,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026821048141.tiff",
+        "bytes": 1046632,
+        "sha256": "60368629b743379da90644a8c51a141caabe1cb56c6f2dccd92acd6ee8fee557"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026821048141_SeaErra_abs_depth.tif",
+        "bytes": 1599572,
+        "sha256": "d1da8f2979d95b825d7d00732b66f4cdac29f2d0c4e1d9c0960eaa7da1c12f85"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026855950935",
+      "frame_index": 460,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026855950935.tiff",
+        "bytes": 1045086,
+        "sha256": "436fd8269d95c0f96e6b501416fe74c5a4ad5ec243f7616982f36c771790a680"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026855950935_SeaErra_abs_depth.tif",
+        "bytes": 1625036,
+        "sha256": "7f71b915ff77fb5268a3f48e1ca15b957b71187cac94a23a1ceb1a55f8f183ab"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026890951428",
+      "frame_index": 494,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026890951428.tiff",
+        "bytes": 1017786,
+        "sha256": "449c3927c8c28bd00350e97ccb406e9a10cb6439adafb4c1abeeac499063f92e"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026890951428_SeaErra_abs_depth.tif",
+        "bytes": 1808758,
+        "sha256": "23e691141074623a520677c7a04eeb5c9e3336943f4527cc0467cc5e1e127738"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026945769973",
+      "frame_index": 528,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026945769973.tiff",
+        "bytes": 983512,
+        "sha256": "50f74c22a4863ecf10b6c7b24922c56133f92f86adfa4a5ff06c97a4edb058d5"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026945769973_SeaErra_abs_depth.tif",
+        "bytes": 2043956,
+        "sha256": "f236ce44b46abd9b7ae51abc9bbae70afd755ca2d2225932e4e879553118d089"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316026980905931",
+      "frame_index": 562,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316026980905931.tiff",
+        "bytes": 908096,
+        "sha256": "ff4e6d066095430b8236b8a9374c74882ca1977e8ff80c64797f92c15806f930"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316026980905931_SeaErra_abs_depth.tif",
+        "bytes": 2116570,
+        "sha256": "e7919fd9ae766ff4c6fd5dc9db34f59077da30e04f284ce62348ac5518d9c4af"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027017838960",
+      "frame_index": 596,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027017838960.tiff",
+        "bytes": 868362,
+        "sha256": "1f44027fb54a662ee8c452e8ff0012ade4b4b96b3d72025722042167e367a303"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027017838960_SeaErra_abs_depth.tif",
+        "bytes": 2065665,
+        "sha256": "b2d0fb8a2a4e0c5e92ad9f5d4c5c63cc9c8557a516370bdd5be63aaa3aae9955"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027051850142",
+      "frame_index": 630,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027051850142.tiff",
+        "bytes": 802900,
+        "sha256": "5b6818aa5499215a1b171a5c23da46664f25541d1af130557b94ba2ccbe4a0b7"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027051850142_SeaErra_abs_depth.tif",
+        "bytes": 2110706,
+        "sha256": "6c5da6fe52d655513ab5da9315fda52b14d0d61e5015ac822b601e8f8596988a"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027088865774",
+      "frame_index": 664,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027088865774.tiff",
+        "bytes": 810284,
+        "sha256": "13a276c84f7c28e96f92d28909b3d0558cc74c0c822f7e26984685844befd7d6"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027088865774_SeaErra_abs_depth.tif",
+        "bytes": 1903798,
+        "sha256": "e8ea06cdd7884b174b2555f7edfc58ad84247ec3fa409ab774529817ae804f7c"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027135021372",
+      "frame_index": 698,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027135021372.tiff",
+        "bytes": 837426,
+        "sha256": "ef12f3070aeb7751791b5a206d5b1dfcaca7e73a8e57ec9647fba9a6fabb82e4"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027135021372_SeaErra_abs_depth.tif",
+        "bytes": 1867525,
+        "sha256": "6917477baa62ccfc16282a33329103ce388aed5f80b491f516c8e7ed6215fbaf"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027169775229",
+      "frame_index": 733,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027169775229.tiff",
+        "bytes": 908126,
+        "sha256": "8d0bdd88331f650b6f7401fad85a19287068cc5c2cfa41a11673a17dc4f94c26"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027169775229_SeaErra_abs_depth.tif",
+        "bytes": 2022938,
+        "sha256": "245cfb08188613beb0d578457c9ba22f3dfa9706c2910d073a4f7c62946c3f4f"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027203911250",
+      "frame_index": 767,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027203911250.tiff",
+        "bytes": 901614,
+        "sha256": "ba8e8e7118bf450418ab09206a1075736cf633e0049b41422b9e2588d289dcd2"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027203911250_SeaErra_abs_depth.tif",
+        "bytes": 1901572,
+        "sha256": "1a4c494d3c07feaf4c2202c87b6081f4a614031df6a5fee17b17df895716eee5"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027237706971",
+      "frame_index": 801,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027237706971.tiff",
+        "bytes": 887512,
+        "sha256": "31a0febc9488b194db877a507a3af25fc37679f6c731273940c71aab0e27bf61"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027237706971_SeaErra_abs_depth.tif",
+        "bytes": 1923755,
+        "sha256": "3072f89417a88e7a8fe3cd8b0fc3c49a27e9e531950de2084caa2feb5aeafb58"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027271761594",
+      "frame_index": 835,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027271761594.tiff",
+        "bytes": 944662,
+        "sha256": "2439b98a941def5e1a792ebca6ea8f413044e0d8893cc144bc4094aedd4edbc3"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027271761594_SeaErra_abs_depth.tif",
+        "bytes": 1984490,
+        "sha256": "48ba144582c7bb3b08f45d1d39ddc208632432d5db815b5d46f1096ccd6e72a9"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027307871170",
+      "frame_index": 869,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027307871170.tiff",
+        "bytes": 975918,
+        "sha256": "5b79a03a1ad5a82683f7f712e0095fd7a8a9c9786d246352e8b9fa2646e4c4db"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027307871170_SeaErra_abs_depth.tif",
+        "bytes": 1932919,
+        "sha256": "d5e3e1da018a0c8276c4dfc82e3139eb9596b044a36f846b918fcb5fd89b9483"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027341872973",
+      "frame_index": 903,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027341872973.tiff",
+        "bytes": 963446,
+        "sha256": "28d9d2f980496873ab1a1fa581b5e3189033eeb5bc7b5436cff87db69d169d3d"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027341872973_SeaErra_abs_depth.tif",
+        "bytes": 1978833,
+        "sha256": "f31237381225aa3ac58e0a70ce836c6507fd28e817d44ea32a235f5ab1727617"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027384700079",
+      "frame_index": 937,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027384700079.tiff",
+        "bytes": 1013618,
+        "sha256": "5f9255ef6d7cb86ce4bcf99024488c6a59556ed0792e9c5497c5fbd692300020"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027384700079_SeaErra_abs_depth.tif",
+        "bytes": 2062983,
+        "sha256": "5af5c8a683c3ba03648a99126ac366b20301e6414392787be0f033325b9dc7df"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027418873086",
+      "frame_index": 971,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027418873086.tiff",
+        "bytes": 1037498,
+        "sha256": "c8be85bbf6c12762ce4a5e6ac1d6e278e5eca2146d633f1fcfeee7eef6b73dd8"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027418873086_SeaErra_abs_depth.tif",
+        "bytes": 1828074,
+        "sha256": "3dd398eff76a9da0a0f2f3e4fd74d612e3dcb3065d1486ead8e8243d847c3681"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027452660992",
+      "frame_index": 1005,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027452660992.tiff",
+        "bytes": 1002896,
+        "sha256": "df90737473377db146e898d22c73df451a9cab6e73b8e25de23397a45e81eab5"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027452660992_SeaErra_abs_depth.tif",
+        "bytes": 1986443,
+        "sha256": "2cb1af953975c619adb2c281dbf023e3f5a660745ccce5432bfecab720fe2538"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027486841779",
+      "frame_index": 1039,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027486841779.tiff",
+        "bytes": 1006776,
+        "sha256": "93198c11d5529a5fcde5243bc1c6d207bf1358f596364f2153646f5b8ca2242b"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027486841779_SeaErra_abs_depth.tif",
+        "bytes": 1510962,
+        "sha256": "7badbc51988b66278f844816f296483380680968f307b5d85e6e4aace748cb8d"
+      }
+    },
+    {
+      "sequence": "red_sea/sub_pier",
+      "timestamp": "16316027520773180",
+      "frame_index": 1073,
+      "rgb": {
+        "path": "red_sea/sub_pier/imgs/16316027520773180.tiff",
+        "bytes": 942316,
+        "sha256": "3734dfc6bbe615c07cf49f1f12c7ec0fc9ba4422f65fc569672f6addd2a05f74"
+      },
+      "depth": {
+        "path": "red_sea/sub_pier/depth/16316027520773180_SeaErra_abs_depth.tif",
+        "bytes": 1361470,
+        "sha256": "446add8bf07f480348a9446c7bfc1c6251e019e06d7d1cd02b47b55b10a2b505"
+      }
+    }
+  ]
+}

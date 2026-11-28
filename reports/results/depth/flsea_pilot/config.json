@@ -1,0 +1,19 @@
+{
+  "root": "../data/raw/flsea/spade_sample",
+  "manifest": "../data/raw/flsea/spade_sample/DataLists/flease_testing/flsea_demo.txt",
+  "manifest_sha256": "ad3e381cbea5098b31d3b2bbac6d58b96947d0017d19b108c151af6274e83051",
+  "student_short": 336,
+  "device": "cpu",
+  "scene_path_parts": 0,
+  "teacher": "depth-anything/Depth-Anything-V2-Small-hf",
+  "students": {
+    "base": {
+      "path": "runs/depth/train_base/best.pt",
+      "sha256": "1abada9860f808753910d953fdbae106dd2662c30779dd7d62161c269da1e869"
+    },
+    "nomurk": {
+      "path": "runs/depth/train_nomurk/best.pt",
+      "sha256": "1b3feb5cb41ca2ac768a3c1f757fa002e56cab7d22fb007ca6f78b0dfa14df56"
+    }
+  }
+}
