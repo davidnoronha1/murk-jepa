@@ -1,0 +1,37 @@
+image,layout,geometry,variant,gate_visible,gate_detected,posts_matched,estimated_m,rotation_vector,translation_m,normalized_reprojection_error,plane_normal_error_deg
+images/layout_004__layout_004_view_01__light_0_haze_0.png,layout_004,layout_004/layout_004_view_01,light_0_haze_0,True,True,True,2.053699278000991,"[-0.3203855178879351, -0.0015283956099479898, -0.00030235582553402507]","[0.0004246493505487003, -0.11103351185424934, 2.053681728170028]",0.040163050867216415,18.356946797591757
+images/layout_004__layout_004_view_01__light_0_haze_2.png,layout_004,layout_004/layout_004_view_01,light_0_haze_2,True,False,False,,,,,
+images/layout_004__layout_004_view_07__light_0_haze_0.png,layout_004,layout_004/layout_004_view_07,light_0_haze_0,True,False,False,,,,,
+images/layout_004__layout_004_view_07__light_0_haze_2.png,layout_004,layout_004/layout_004_view_07,light_0_haze_2,True,False,False,,,,,
+images/layout_009__layout_009_view_01__light_0_haze_0.png,layout_009,layout_009/layout_009_view_01,light_0_haze_0,True,True,True,2.053699278000991,"[-0.3203855178879351, -0.0015283956099479898, -0.00030235582553402507]","[0.0004246493505487003, -0.11103351185424934, 2.053681728170028]",0.040163050867216415,18.356946797591757
+images/layout_009__layout_009_view_01__light_0_haze_2.png,layout_009,layout_009/layout_009_view_01,light_0_haze_2,True,False,False,,,,,
+images/layout_009__layout_009_view_07__light_0_haze_0.png,layout_009,layout_009/layout_009_view_07,light_0_haze_0,False,False,False,,,,,
+images/layout_009__layout_009_view_07__light_0_haze_2.png,layout_009,layout_009/layout_009_view_07,light_0_haze_2,False,False,False,,,,,
+images/layout_014__layout_014_view_01__light_0_haze_0.png,layout_014,layout_014/layout_014_view_01,light_0_haze_0,True,True,True,2.053699278000991,"[-0.3271861317715313, -0.005041271337317056, 0.0005510094698221813]","[0.0013318041903458977, -0.11058912855338096, 2.053668015740268]",0.04097890530738914,18.748609339235816
+images/layout_014__layout_014_view_01__light_0_haze_2.png,layout_014,layout_014/layout_014_view_01,light_0_haze_2,True,False,False,,,,,
+images/layout_014__layout_014_view_07__light_0_haze_0.png,layout_014,layout_014/layout_014_view_07,light_0_haze_0,True,False,False,,,,,
+images/layout_014__layout_014_view_07__light_0_haze_2.png,layout_014,layout_014/layout_014_view_07,light_0_haze_2,True,False,False,,,,,
+images/layout_019__layout_019_view_06__light_0_haze_0.png,layout_019,layout_019/layout_019_view_06,light_0_haze_0,True,False,False,,,,,
+images/layout_019__layout_019_view_06__light_0_haze_2.png,layout_019,layout_019/layout_019_view_06,light_0_haze_2,True,False,False,,,,,
+images/layout_024__layout_024_view_01__light_0_haze_0.png,layout_024,layout_024/layout_024_view_01,light_0_haze_0,True,True,True,2.053699278000991,"[-0.3271861317715313, -0.005041271337317056, 0.0005510094698221813]","[0.0013318041903458977, -0.11058912855338096, 2.053668015740268]",0.04097890530738914,18.748609339235816
+images/layout_024__layout_024_view_01__light_0_haze_2.png,layout_024,layout_024/layout_024_view_01,light_0_haze_2,True,False,False,,,,,
+images/layout_024__layout_024_view_07__light_0_haze_0.png,layout_024,layout_024/layout_024_view_07,light_0_haze_0,True,False,False,,,,,
+images/layout_024__layout_024_view_07__light_0_haze_2.png,layout_024,layout_024/layout_024_view_07,light_0_haze_2,True,False,False,,,,,
+images/layout_029__layout_029_view_01__light_0_haze_0.png,layout_029,layout_029/layout_029_view_01,light_0_haze_0,True,True,True,2.053699278000991,"[-0.3271861317715313, -0.005041271337317056, 0.0005510094698221813]","[0.0013318041903458977, -0.11058912855338096, 2.053668015740268]",0.04097890530738914,18.748609339235816
+images/layout_029__layout_029_view_01__light_0_haze_2.png,layout_029,layout_029/layout_029_view_01,light_0_haze_2,True,False,False,,,,,
+images/layout_029__layout_029_view_07__light_0_haze_0.png,layout_029,layout_029/layout_029_view_07,light_0_haze_0,True,False,False,,,,,
+images/layout_029__layout_029_view_07__light_0_haze_2.png,layout_029,layout_029/layout_029_view_07,light_0_haze_2,True,False,False,,,,,
+images/layout_034__layout_034_view_01__light_0_haze_0.png,layout_034,layout_034/layout_034_view_01,light_0_haze_0,True,True,True,2.053699278000991,"[-0.3203855178879351, -0.0015283956099479898, -0.00030235582553402507]","[0.0004246493505487003, -0.11103351185424934, 2.053681728170028]",0.040163050867216415,18.356946797591757
+images/layout_034__layout_034_view_01__light_0_haze_2.png,layout_034,layout_034/layout_034_view_01,light_0_haze_2,True,False,False,,,,,
+images/layout_034__layout_034_view_07__light_0_haze_0.png,layout_034,layout_034/layout_034_view_07,light_0_haze_0,False,False,False,,,,,
+images/layout_034__layout_034_view_07__light_0_haze_2.png,layout_034,layout_034/layout_034_view_07,light_0_haze_2,False,False,False,,,,,
+images/layout_039__layout_039_view_01__light_0_haze_0.png,layout_039,layout_039/layout_039_view_01,light_0_haze_0,True,True,True,2.053699278000991,"[-0.3271861317715313, -0.005041271337317056, 0.0005510094698221813]","[0.0013318041903458977, -0.11058912855338096, 2.053668015740268]",0.04097890530738914,18.748609339235816
+images/layout_039__layout_039_view_01__light_0_haze_2.png,layout_039,layout_039/layout_039_view_01,light_0_haze_2,True,False,False,,,,,
+images/layout_039__layout_039_view_07__light_0_haze_0.png,layout_039,layout_039/layout_039_view_07,light_0_haze_0,True,False,False,,,,,
+images/layout_039__layout_039_view_07__light_0_haze_2.png,layout_039,layout_039/layout_039_view_07,light_0_haze_2,True,False,False,,,,,
+images/layout_044__layout_044_view_06__light_0_haze_0.png,layout_044,layout_044/layout_044_view_06,light_0_haze_0,True,False,False,,,,,
+images/layout_044__layout_044_view_06__light_0_haze_2.png,layout_044,layout_044/layout_044_view_06,light_0_haze_2,True,False,False,,,,,
+images/layout_049__layout_049_view_01__light_0_haze_0.png,layout_049,layout_049/layout_049_view_01,light_0_haze_0,True,True,True,2.053699278000991,"[-0.3203855178879351, -0.0015283956099479898, -0.00030235582553402507]","[0.0004246493505487003, -0.11103351185424934, 2.053681728170028]",0.040163050867216415,18.356946797591757
+images/layout_049__layout_049_view_01__light_0_haze_2.png,layout_049,layout_049/layout_049_view_01,light_0_haze_2,True,False,False,,,,,
+images/layout_049__layout_049_view_06__light_0_haze_0.png,layout_049,layout_049/layout_049_view_06,light_0_haze_0,False,False,False,,,,,
+images/layout_049__layout_049_view_06__light_0_haze_2.png,layout_049,layout_049/layout_049_view_06,light_0_haze_2,False,False,False,,,,,

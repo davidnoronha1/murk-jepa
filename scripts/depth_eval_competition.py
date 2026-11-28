@@ -16,22 +16,24 @@ from depth_eval_flsea import resize_flsea_input
 from murkjepa.train.depth_train import load_depth_student
 
 
+def decode_mask(encoded, shape):
+    counts = np.asarray(encoded["counts"])
+    if tuple(encoded["size"]) != shape or (counts < 0).any() or counts.sum() != np.prod(shape):
+        raise ValueError("Invalid uncompressed COCO mask")
+    return np.repeat(np.arange(len(counts)) % 2 != 0, counts).reshape(shape, order="F")
+
+
 def gate_masks(targets, shape):
     masks = {1: np.zeros(shape, dtype=bool), 4: np.zeros(shape, dtype=bool)}
     for target in targets:
-        encoded = target["segmentation"]
-        counts = np.asarray(encoded["counts"])
-        if tuple(encoded["size"]) != shape or (counts < 0).any() or counts.sum() != np.prod(shape):
-            raise ValueError("Invalid uncompressed COCO mask")
-        mask = np.repeat(np.arange(len(counts)) % 2, counts).reshape(shape, order="F")
-        masks[target["category_id"]] |= mask.astype(bool)
+        masks[target["category_id"]] |= decode_mask(target["segmentation"], shape)
     return {"gate": masks[1], "flare": masks[4]}
 
 
 @torch.inference_mode()
-def predict(rgb, models, device):
+def predict(rgb, models, device, short=336):
     image = torch.from_numpy(rgb).permute(2, 0, 1)[None].to(device, torch.float32) / 255
-    resized = resize_flsea_input(image, 336)
+    resized = resize_flsea_input(image, short)
     return {
         name: native_depth(model.predict_depth(resized), rgb.shape[:2])[0]
         for name, model in models.items()
@@ -102,7 +104,7 @@ def sauvc(root, models, device, out):
     print(means.round(4).to_string())
 
 
-def narwhal(root, models, device, out):
+def narwhal(root, models, device, out, short=336):
     bag = root / "narwhal_11_19_45.db3"
     with sqlite3.connect(f"file:{bag}?mode=ro", uri=True) as db:
         image_topic, = db.execute(
@@ -123,7 +125,7 @@ def narwhal(root, models, device, out):
             rgb = cv2.imdecode(np.frombuffer(data[soi:eoi + 2], np.uint8), cv2.IMREAD_COLOR_RGB)
             if rgb is None:
                 raise ValueError("Could not decode Narwhal camera frame")
-            predictions = predict(rgb, models, device)
+            predictions = predict(rgb, models, device, short)
             dt = (timestamp - start) / 1e9
             rows.append(dict(timestamp_ns=timestamp, seconds_since_first_gate_estimate=dt))
             panels.append([(f"Narwhal gate window +{dt:.1f}s", rgb),
