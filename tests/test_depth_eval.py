@@ -111,6 +111,7 @@ def test_eval_and_plots(tmp_path, monkeypatch, cpu_threads, capsys):
     assert np.isfinite(results[depth_eval.METRICS]).all().all()
     stdout = capsys.readouterr().out
     assert "AbsRel" in stdout and "relief_rmse (mm)" in stdout
+    assert "Per-image affine fit to stereo" in stdout and "Raw metric depth" in stdout
     per_image = pd.read_csv(out / "per_image.csv")
     for table in (per_image, results):
         plane = table[table.model == "plane"]
@@ -122,8 +123,35 @@ def test_eval_and_plots(tmp_path, monkeypatch, cpu_threads, capsys):
     fits = depth_eval.calibrate(depth_eval.DepthFrames(visits), [0, 4, 6, 10], None, "cpu", 2)
     for visit in visits:
         np.testing.assert_allclose([fits[visit]["s"], fits[visit]["t"]], [.5, .25], atol=.001)
+    # Give the plotting CLI a relative teacher with a stereo-fitted score but no raw depth.
+    teacher = results[(results.model == "plane") & (results["align"] != "none")].copy()
+    teacher["model"] = "teacher"
+    teacher["absrel"] = np.where(teacher["align"] == "affine_inv", .01, .25)
+    pd.concat([results, teacher]).to_csv(out / "results.csv", index=False)
+    cost = pd.read_csv(out / "cost.csv")
+    teacher_cost = cost[cost.model == "plane"].assign(model="teacher", params=100, gflops=.5)
+    pd.concat([cost, teacher_cost]).to_csv(out / "cost.csv", index=False)
+
+    save = depth_plots.save
+
+    def check_plot(fig, out, name, **kwargs):
+        if name == "absrel":
+            aligned, raw = ({line.get_label(): line.get_ydata() for line in ax.lines} for ax in fig.axes)
+            np.testing.assert_allclose(aligned["teacher"], .01)
+            for lines, align in [(aligned, "affine_inv"), (raw, "none")]:
+                expected = results.loc[(results.model == "plane") & ~results.held_out
+                                       & (results["align"] == align)].sort_values("severity")
+                np.testing.assert_allclose(lines["plane"], expected.absrel)
+            assert "teacher" not in raw
+        if name in {"cost", "cost_raw"}:
+            labels = {label.get_text() for label in fig.legends[0].get_texts()}
+            assert ("teacher" in labels) == (name == "cost")
+        save(fig, out, name, **kwargs)
+
+    monkeypatch.setattr(depth_plots, "save", check_plot)
     depth_plots.main(["--results", str(out)])
-    for name in ["absrel", "d1", "cost", "relative_degradation", "relief_vs_severity", "relief_corr_vs_severity"]:
+    for name in ["absrel", "d1", "cost", "cost_raw", "relative_degradation",
+                 "relief_vs_severity", "relief_corr_vs_severity"]:
         for ext in ["png", "pdf"]:
             assert (out / f"{name}.{ext}").stat().st_size > 1000
 

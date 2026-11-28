@@ -230,12 +230,16 @@ def main(argv=None):
     pd.DataFrame(costs).to_csv(out / "cost.csv", index=False)
     config = vars(args) | {"out": str(out), "frame_indices": ids, "clean_visit_calibration": fits}
     (out / "config.json").write_text(json.dumps(config, indent=2))
-    main_rows = (results["align"] == np.where(results.model.isin(TEACHERS), "affine_inv", "none"))
-    headline = results[main_rows & ~results.held_out]
-    for metric, label, scale in [("absrel", "AbsRel", 1), ("relief_rmse", "relief_rmse (mm)", 1000)]:
-        print(label)
-        table = headline.pivot(index="model", columns="severity", values=metric) * scale
-        print(table.to_string(float_format=lambda x: f"{x:.4f}"))
+    for align, title in [("affine_inv", "Per-image affine fit to stereo (inverse depth)"),
+                         ("none", "Raw metric depth (no stereo alignment)")]:
+        headline = results[(results["align"] == align) & ~results.held_out]
+        if headline.empty:
+            continue
+        print(title)
+        for metric, label, scale in [("absrel", "AbsRel", 1), ("relief_rmse", "relief_rmse (mm)", 1000)]:
+            print(label)
+            table = headline.pivot(index="model", columns="severity", values=metric) * scale
+            print(table.to_string(float_format=lambda x: f"{x:.4f}"))
 
 
 if __name__ == "__main__":
