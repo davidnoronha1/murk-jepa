@@ -1,0 +1,54 @@
+{
+  "config": {
+    "cache_root": "data/cache/depth",
+    "size": 336,
+    "train_sites": [
+      "qdchdmy1",
+      "r29mrd5h",
+      "r7jjskxq"
+    ],
+    "val_site": "r23685bc",
+    "test_site": "qdch0ftq",
+    "model_size": "3m",
+    "decoder_ch": null,
+    "init_depth": 2.0,
+    "target": "fused",
+    "crop": 256,
+    "severity_range": [
+      0,
+      8
+    ],
+    "student_clean_prob": 0.2,
+    "w_grad": 0.5,
+    "silog_lambda": 0.85,
+    "batch": 16,
+    "steps": 360,
+    "warmup_steps": 30,
+    "lr": 0.00015,
+    "weight_decay": 0.01,
+    "num_workers": 4,
+    "device": "cuda",
+    "seed": 0,
+    "log_every": 15,
+    "eval_every": 90,
+    "val_stride": 160,
+    "val_severities": [
+      0,
+      4,
+      8
+    ],
+    "out": "runs/depth/train_flsea_mixed",
+    "resume": false,
+    "min_valid_frac": 0.2,
+    "init_checkpoint": "runs/depth/train_base/best.pt",
+    "flsea_train_manifest": "../data/raw/flsea/vi_v5_train/pairs.txt",
+    "flsea_val_manifest": "../data/raw/flsea/vi_v5_val/pairs.txt",
+    "flsea_silog_lambda": 0.5
+  },
+  "step": 360,
+  "best": 0.44281458351236497,
+  "flsea_manifest_sha256": [
+    "805d0a13bfa336b5fc8bf6638f4cee7001d2a0618e521a78921c22e986d207d7",
+    "4eea9b24e55a0e459c0f389761b1400382bd350d5197148a88e20d211a7f56cc"
+  ]
+}

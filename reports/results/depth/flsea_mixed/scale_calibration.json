@@ -1,0 +1,7 @@
+{
+  "factor": 0.5800626873970032,
+  "validation_raw_absrel": 0.6362861394882202,
+  "validation_scaled_absrel": 0.37020790576934814,
+  "train_manifest_sha256": "805d0a13bfa336b5fc8bf6638f4cee7001d2a0618e521a78921c22e986d207d7",
+  "validation_manifest_sha256": "4eea9b24e55a0e459c0f389761b1400382bd350d5197148a88e20d211a7f56cc"
+}

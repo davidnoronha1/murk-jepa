@@ -22,6 +22,13 @@ from murkjepa.train.depth_train import load_depth_student
 BANDS = {"all_valid": (0, math.inf), "0.1_to_12m": (0.1, 12)}
 
 
+def resize_flsea_input(image, short_side):
+    h, w = image.shape[-2:]
+    scale = short_side / min(h, w)
+    return F.interpolate(image, (round(h * scale), round(w * scale)),
+                         mode="bilinear", align_corners=False, antialias=True)
+
+
 def fit_from_inverse(pred_inv, reference, mask):
     disparity = torch.as_tensor(pred_inv, dtype=torch.float64)
     depth = torch.as_tensor(reference, dtype=torch.float64)
@@ -81,9 +88,8 @@ def evaluate(args):
     for i, (paths, scene) in enumerate(zip(pairs, scenes)):
         rgb, ref = read_frame(args.root, paths)
         image = torch.from_numpy(rgb).permute(2, 0, 1)[None].to(args.device, torch.float32) / 255
-        scale = args.student_short / min(ref.shape)
-        hw = tuple(round(side * scale) for side in ref.shape)
-        resized = F.interpolate(image, hw, mode="bilinear", align_corners=False, antialias=True)
+        resized = resize_flsea_input(image, args.student_short)
+        student_h, student_w = resized.shape[-2:]
         predictions = {name: native_depth(student.predict_depth(resized), ref.shape)[0]
                        for name, student in students.items()}
         if any(not (np.isfinite(pred).all() and (pred > 0).all()) for pred in predictions.values()):
@@ -105,7 +111,7 @@ def evaluate(args):
                     scores = depth_metrics(pred, ref, mask)
                     rows.append(dict(scene=scene, frame=str(paths[0]), ref=str(paths[1]), model=name,
                                      native_h=ref.shape[0], native_w=ref.shape[1],
-                                     student_h=hw[0], student_w=hw[1], band=band,
+                                     student_h=student_h, student_w=student_w, band=band,
                                      alignment=method, coverage=mask.mean(),
                                      ref_median_m=np.median(ref[mask]),
                                      pred_median_m=np.median(pred[mask]), **scores))
