@@ -27,3 +27,7 @@ val_severities: [0, 4, 8]
 out: runs/depth/train_base
 resume: false
 min_valid_frac: 0.2
+init_checkpoint: null
+flsea_train_manifest: null
+flsea_val_manifest: null
+flsea_silog_lambda: 0.5

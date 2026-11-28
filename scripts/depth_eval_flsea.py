@@ -7,62 +7,19 @@ import math
 from collections import Counter, defaultdict
 from pathlib import Path
 
-import cv2
 import numpy as np
 import pandas as pd
 import torch
 from torch.nn import functional as F
 
 from depth_eval import native_depth
+from murkjepa.depth.flsea import read_frame, read_pairs, scenes_for
 from murkjepa.depth.metrics import DEPTH_METRICS, depth_metrics
 from murkjepa.depth.teacher import DepthAnythingTeacher, align_inverse_depth, to_metric
 from murkjepa.train.depth_train import load_depth_student
 
 
 BANDS = {"all_valid": (0, math.inf), "0.1_to_12m": (0.1, 12)}
-
-
-def read_pairs(manifest):
-    """Read RGB and depth paths from SPADE's whitespace-separated list format."""
-    pairs = []
-    for line in manifest.read_text().splitlines():
-        tokens = line.split()
-        if not tokens or tokens[0].startswith("#"):
-            continue
-        if len(tokens) < 2:
-            raise ValueError(f"Expected RGB and depth paths in {manifest}: {line}")
-        rgb, depth = map(Path, tokens[:2])
-        if depth.stem != f"{rgb.stem}_SeaErra_abs_depth":
-            raise ValueError(f"RGB and depth timestamps differ: {rgb}, {depth}")
-        pairs.append((rgb, depth))
-    if not pairs or any(len(set(column)) != len(pairs) for column in zip(*pairs)):
-        raise ValueError(f"{manifest} must contain one-to-one RGB/depth pairs")
-    return pairs
-
-
-def scenes_for(pairs, path_parts):
-    if not path_parts:
-        return ["all_frames"] * len(pairs)
-    scenes = []
-    for rgb, depth in pairs:
-        path = rgb.parts[:path_parts]
-        if len(rgb.parts) <= path_parts or path != depth.parts[:path_parts]:
-            raise ValueError(f"RGB and depth must be under the same scene directory: {rgb}, {depth}")
-        scenes.append("/".join(path))
-    return scenes
-
-
-def read_frame(root, paths):
-    rgb = cv2.imread(str(root / paths[0]), cv2.IMREAD_UNCHANGED)
-    depth = cv2.imread(str(root / paths[1]), cv2.IMREAD_UNCHANGED)
-    if rgb is None or depth is None:
-        raise ValueError(f"Could not decode {paths}")
-    if (rgb.shape != (*depth.shape, 3) or depth.ndim != 2
-            or rgb.dtype != np.uint8 or depth.dtype != np.float32):
-        raise ValueError(f"Expected matched RGB uint8 and metric float32 depth grids for {paths}")
-    if not (np.isfinite(depth) & (depth > 0)).any():
-        raise ValueError(f"No valid reference depth for {paths}")
-    return cv2.cvtColor(rgb, cv2.COLOR_BGR2RGB), depth
 
 
 def fit_from_inverse(pred_inv, reference, mask):

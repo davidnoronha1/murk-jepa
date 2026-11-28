@@ -13,6 +13,8 @@ from urllib.request import Request, urlopen
 API = "https://api.kaggle.com/v1/datasets.DatasetApiService"
 DATASET = {"ownerSlug": "viseaonlab", "datasetSlug": "flsea-vi", "datasetVersionNumber": 5}
 SEQUENCES = {"canyons/u_canyon": 2895, "red_sea/sub_pier": 1091}
+DEVELOPMENT_SEQUENCES = {"canyons/flatiron", "canyons/horse_canyon", "canyons/tiny_canyon",
+                         "red_sea/coral_table_loop", "red_sea/northeast_path", "red_sea/landward_path"}
 TIFF_HEADERS = (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")
 
 
@@ -70,9 +72,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--per-sequence", type=int, default=32)
+    parser.add_argument("--sequence", action="append", choices=sorted(SEQUENCES.keys() | DEVELOPMENT_SEQUENCES),
+                        help="Select one sequence, repeat for more. Defaults to U Canyon and Sub Pier.")
     args = parser.parse_args()
     if args.per_sequence < 1:
         parser.error("--per-sequence must be positive")
+    sequences = args.sequence or list(SEQUENCES)
+    if len(set(sequences)) != len(sequences):
+        parser.error("Each --sequence must be distinct")
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         listings = {
@@ -80,22 +87,26 @@ def main():
                 pool.submit(list_frames, f"{sequence}/imgs", r"(\d+)\.tiff"),
                 pool.submit(list_frames, f"{sequence}/depth", r"(\d+)_SeaErra_abs_depth\.tif"),
             )
-            for sequence in SEQUENCES
+            for sequence in sequences
         }
         pairs = []
+        sequence_counts = {}
         for sequence, (rgb_job, depth_job) in listings.items():
             rgb, depth = rgb_job.result(), depth_job.result()
-            if rgb.keys() != depth.keys() or len(rgb) != SEQUENCES[sequence]:
+            matched = rgb.keys() & depth.keys()
+            if sequence in SEQUENCES and not len(matched) == len(rgb) == len(depth) == SEQUENCES[sequence]:
                 raise ValueError(f"Incomplete RGB/depth timestamp match in {sequence}: "
                                  f"{len(rgb)} RGB and {len(depth)} depth frames")
-            if len(rgb) < args.per_sequence:
-                raise ValueError(f"{sequence} contains only {len(rgb)} pairs")
-            timestamps = sorted(rgb, key=int)
+            if len(matched) < args.per_sequence:
+                raise ValueError(f"{sequence} contains only {len(matched)} matching pairs")
+            sequence_counts[sequence] = {"rgb": len(rgb), "depth": len(depth), "matched": len(matched)}
+            timestamps = sorted(matched, key=int)
             for i in range(args.per_sequence):
                 index = (2 * i + 1) * len(timestamps) // (2 * args.per_sequence)
                 timestamp = timestamps[index]
                 pairs.append((sequence, timestamp, index, rgb[timestamp], depth[timestamp]))
-            print(f"{sequence}: selected {args.per_sequence} of {len(timestamps)} pairs", flush=True)
+            print(f"{sequence}: selected {args.per_sequence} of {len(timestamps)} pairs "
+                  f"({len(rgb)} RGB, {len(depth)} depth)", flush=True)
 
         files = [item for _, _, _, rgb, depth in pairs for item in (rgb, depth)]
         receipts = list(pool.map(lambda item: save_frame(args.out, item), files))
@@ -108,7 +119,8 @@ def main():
     (args.out / "pairs.txt").write_text(
         "".join(f"{row['rgb']['path']} {row['depth']['path']}\n" for row in records)
     )
-    (args.out / "subset.json").write_text(json.dumps({"dataset": DATASET, "frames": records}, indent=2) + "\n")
+    metadata = {"dataset": DATASET, "sequence_counts": sequence_counts, "frames": records}
+    (args.out / "subset.json").write_text(json.dumps(metadata, indent=2) + "\n")
     print(f"Downloaded and verified {len(records)} RGB/depth pairs into {args.out}")
 
 

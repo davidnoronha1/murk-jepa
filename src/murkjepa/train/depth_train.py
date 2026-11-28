@@ -1,6 +1,7 @@
 """Step-budgeted metric depth training with deterministic crops and validation."""
 
 import csv
+import hashlib
 import math
 import subprocess
 from pathlib import Path
@@ -13,6 +14,7 @@ from torch.utils.tensorboard import SummaryWriter
 
 from murkjepa.depth.cache import DepthFrames
 from murkjepa.depth.dataset import DepthTrainExamples, DepthValidation, depth_loader
+from murkjepa.depth.flsea import FLSeaDepthExamples, MixedDepthExamples, alternating_batches, flsea_validation, read_pairs
 from murkjepa.depth.losses import depth_loss, gradient_matching, silog
 from murkjepa.models.depth_net import build_depth_net
 from .train import StepBatches, save
@@ -98,6 +100,25 @@ def train_depth(c):
         raise ValueError("Need silog_lambda in [0, 1] and positive init_depth")
     device = torch.device(c["device"])
     cuda = device.type == "cuda"
+    flsea_paths = [c.get(key) for key in ("flsea_train_manifest", "flsea_val_manifest")]
+    flsea_hashes = None
+    if any(flsea_paths):
+        if not all(flsea_paths):
+            raise ValueError("Mixed FLSea training requires both manifests")
+        if not 0 <= c["flsea_silog_lambda"] <= 1:
+            raise ValueError("flsea_silog_lambda must be in [0, 1]")
+        flsea_loss = {**c, "silog_lambda": c["flsea_silog_lambda"]}
+        manifests = list(map(Path, flsea_paths))
+        flsea_hashes = [hashlib.sha256(p.read_bytes()).hexdigest() for p in manifests]
+        flsea_train, flsea_val = (
+            FLSeaDepthExamples(p.parent, read_pairs(p), c["size"], c["seed"])
+            for p in manifests
+        )
+        train_scenes, val_scenes = set(flsea_train.scenes), set(flsea_val.scenes)
+        # These two official FLSea sequences are the existing transfer test.
+        test_scenes = {"canyons/u_canyon", "red_sea/sub_pier"}
+        if train_scenes & val_scenes or (train_scenes | val_scenes) & test_scenes:
+            raise ValueError("FLSea training, validation and test sequences must be disjoint")
     torch.manual_seed(c["seed"])
     model = _student(c).to(device)
     torch.nn.init.constant_(model.head.bias, math.log(c["init_depth"]))
@@ -106,7 +127,8 @@ def train_depth(c):
     if c["resume"]:
         ck = torch.load(last, weights_only=True, map_location="cpu")
         mutable = {"steps", "num_workers", "out", "cache_root", "resume", "device", "log_every"}
-        if any(c[k] != v for k, v in ck["config"].items() if k not in mutable):
+        if (any(c.get(k) != v for k, v in ck["config"].items() if k not in mutable)
+                or ck.get("flsea_manifest_sha256") != flsea_hashes):
             raise ValueError("Resume config differs from the checkpoint's training settings")
         start, gpu_seconds, best = ck["step"], ck["gpu_seconds"], ck["best"]
         if ck.get("score_version", 1) == 1:
@@ -121,10 +143,17 @@ def train_depth(c):
         if cuda and ck["cuda_rng"] is not None:
             torch.cuda.set_rng_state(ck["cuda_rng"], device)
         del ck
+    elif c.get("init_checkpoint"):
+        initial = torch.load(c["init_checkpoint"], weights_only=True, map_location="cpu")
+        model.load_state_dict(initial["model"])
 
     train_dirs, val_dirs = _visit_dirs(c)
     examples = DepthTrainExamples(DepthFrames(train_dirs), c)
-    batches = depth_loader(examples, StepBatches(len(examples), c, start), c)
+    if flsea_hashes is not None:
+        sampler = alternating_batches(examples, flsea_train, c, start)
+        batches = depth_loader(MixedDepthExamples(examples, flsea_train), sampler, c)
+    else:
+        batches = depth_loader(examples, StepBatches(len(examples), c, start), c)
     validation = DepthValidation(DepthFrames(val_dirs), c)
     git_hash = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).parent,
                               capture_output=True, text=True).stdout.strip() or "unknown"
@@ -132,6 +161,8 @@ def train_depth(c):
               "data_wait_seconds_per_step params val_score").split()
     for severity in c["val_severities"]:
         fields.extend(f"val_{key}_s{severity}" for key in ("absrel", "d1", "absrel_median", "relief"))
+    if flsea_hashes is not None:
+        fields.extend(("source", "val_flsea_absrel", "val_mixed_score"))
     out.mkdir(parents=True, exist_ok=True)
     if start and csv_path.exists():
         _truncate_metrics(csv_path, fields, start)
@@ -156,8 +187,11 @@ def train_depth(c):
                 begin, end = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
                 begin.record(torch.cuda.current_stream(device))
             optimizer.zero_grad(set_to_none=True)
+            loss_config = flsea_loss if flsea_hashes is not None and step % 2 == 0 else c
             with torch.autocast(device.type, dtype=torch.bfloat16, enabled=cuda):
-                loss, metrics = _loss(model(images), target, valid, c)
+                loss, metrics = _loss(model(images), target, valid, loss_config)
+            if not math.isfinite(metrics["loss"]):
+                raise FloatingPointError(f"Non-finite depth loss at step {step}")
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.)
             optimizer.step()
@@ -169,8 +203,15 @@ def train_depth(c):
             if not evaluate and step % c["log_every"]:
                 continue
             metrics.update(step=step, lr=lr, samples_seen=step*c["batch"], gpu_seconds=gpu_seconds)
+            if flsea_hashes is not None:
+                metrics["source"] = "flsea" if step % 2 == 0 else "sealoc"
             if evaluate:
                 metrics.update(validation.score(model, device))
+                if flsea_hashes is not None:
+                    metrics["val_flsea_absrel"] = flsea_validation(model, flsea_val, device, c["batch"])
+                    sealoc_raw = sum(metrics[f"val_absrel_s{s}"] for s in c["val_severities"])
+                    metrics["val_mixed_score"] = (sealoc_raw / len(c["val_severities"])
+                                                  + metrics["val_flsea_absrel"]) / 2
             if first_row:
                 metrics["params"] = sum(p.numel() for p in model.parameters())
                 tb.add_text("model_params", str(metrics["params"]), step)
@@ -183,15 +224,18 @@ def train_depth(c):
             writer.writerow(metrics)
             f.flush()
             for key, value in metrics.items():
-                if key != "step":
+                if key not in ("step", "source"):
                     tb.add_scalar(key, value, step)
             if evaluate:
-                improved = metrics["val_score"] < best
-                best = min(best, metrics["val_score"])
+                score = metrics.get("val_mixed_score", metrics["val_score"])
+                improved = score < best
+                best = min(best, score)
                 state = dict(config=c, step=step, samples_seen=metrics["samples_seen"],
                              gpu_seconds=gpu_seconds, best=best, score_version=2, git_hash=git_hash,
                              rng=torch.get_rng_state(), cuda_rng=torch.cuda.get_rng_state(device) if cuda else None,
                              model=model.state_dict(), optimizer=optimizer.state_dict())
+                if flsea_hashes is not None:
+                    state["flsea_manifest_sha256"] = flsea_hashes
                 if improved:
                     save(best_path, state)
                 save(last, state)

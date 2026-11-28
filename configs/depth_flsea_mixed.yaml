@@ -1,0 +1,12 @@
+init_checkpoint: runs/depth/train_base/best.pt
+flsea_train_manifest: ../data/raw/flsea/vi_v5_train/pairs.txt
+flsea_val_manifest: ../data/raw/flsea/vi_v5_val/pairs.txt
+out: runs/depth/train_flsea_mixed
+batch: 16
+steps: 360
+warmup_steps: 30
+lr: 0.00015
+num_workers: 4
+eval_every: 90
+log_every: 15
+val_stride: 160

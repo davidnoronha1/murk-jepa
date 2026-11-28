@@ -2,12 +2,14 @@ import csv
 import json
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 import torch
 
 from murkjepa.depth.cache import DepthFrames
 from murkjepa.depth.dataset import DepthTrainExamples, murk_view
+from murkjepa.models.depth_net import build_depth_net
 from murkjepa.train.depth_train import load_depth_config, load_depth_student, train_depth
 
 
@@ -134,3 +136,44 @@ def test_train_resume(setup):
     assert pred.shape == (2, 1, 48, 64) and torch.all(pred > 0)
     for key, value in model.state_dict().items():
         torch.testing.assert_close(value, ck["model"][key])
+
+
+def test_mixed_fine_tuning(setup, tmp_path):
+    c, _ = setup
+    root = tmp_path / "flsea"
+
+    def make_manifest(scene, name):
+        rows = []
+        for i in range(4):
+            image = Path(scene) / "imgs" / f"{i}.tiff"
+            depth = Path(scene) / "depth" / f"{i}_SeaErra_abs_depth.tif"
+            for path in (image, depth):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+            assert cv2.imwrite(str(root / image), np.full((24, 40, 3), i, dtype=np.uint8))
+            target = np.full((24, 40), 2. + i, dtype=np.float32)
+            target[:, -3:] = 0
+            assert cv2.imwrite(str(root / depth), target)
+            rows.append(f"{image} {depth}")
+        manifest = root / name
+        manifest.write_text("\n".join(rows))
+        return manifest
+
+    train = make_manifest("canyons/flatiron", "train.txt")
+    val = make_manifest("red_sea/validation", "val.txt")
+    initial = tmp_path / "initial.pt"
+    torch.save({"model": build_depth_net("1m").state_dict()}, initial)
+    c = dict(c, init_checkpoint=initial, flsea_train_manifest=train, flsea_val_manifest=val,
+             steps=3, eval_every=3, val_severities=[0])
+    with pytest.raises(ValueError, match="disjoint"):
+        train_depth(dict(c, flsea_val_manifest=train))
+    last = train_depth(c)
+    train_depth(dict(c, resume=True, steps=4))
+    state = torch.load(last, weights_only=True)
+    assert state["step"] == 4
+    assert len(state["flsea_manifest_sha256"]) == 2
+    with (c["out"] / "metrics.csv").open() as f:
+        metrics = list(csv.DictReader(f))[-1]
+    assert float(metrics["val_flsea_absrel"]) > 0.0
+    assert float(metrics["val_mixed_score"]) == pytest.approx(
+        (float(metrics["val_flsea_absrel"]) + float(metrics["val_absrel_s0"])) / 2
+    )
