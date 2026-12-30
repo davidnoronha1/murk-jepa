@@ -1,4 +1,4 @@
-cache_root: data/cache/depth
+cache_root: ../data/cache/depth
 size: 336
 train_sites: [qdchdmy1, r29mrd5h, r7jjskxq]
 val_site: r23685bc

@@ -363,7 +363,7 @@ def main():
           SealocDataset(args.data_root, size=args.size, frame=args.frame, cache_dir=args.out / "cache"))
     groups = visit_frames(ds, args)
     if not args.synthetic and args.pretrained:
-        os.environ.setdefault("HF_HOME", "data/cache/hf")
+        os.environ.setdefault("HF_HOME", str(Path("../data/cache/hf").resolve()))
     from murkjepa.eval.extractors import get_extractor
 
     options = {"seed": args.seed} if args.extractor == "anyloc" else {}

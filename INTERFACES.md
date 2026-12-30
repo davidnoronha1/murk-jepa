@@ -80,7 +80,7 @@ HF_HUB_OFFLINE=1 PYTHONPATH=src .venv/bin/python scripts/train.py --config confi
 
 ## Murk-Depth (monocular depth under murk) — `murkjepa.depth`
 
-Units and frames: **depth = metres, planar Z along the LEFT camera's optical axis, in the ORIGINAL (unrectified, distorted) left image**, at `SealocDataset(frame="full", size=S)` resolution (default S=336 → H,W = 336,448). **Invalid = 0.** Images are RGB. Default cache root: `data/cache/depth` (outside the repo).
+Units and frames: **depth = metres, planar Z along the LEFT camera's optical axis, in the ORIGINAL (unrectified, distorted) left image**, at `SealocDataset(frame="full", size=S)` resolution (default S=336 → H,W = 336,448). **Invalid = 0.** Images are RGB. Default cache root: `../data/cache/depth` (outside the repo).
 
 Calibration convention (verified on all 17 visits: 0.3 px rectified |dy|, median stereo Z / DVL altitude ≈ 1.00): join `cameras.camera_sensor_id → camera_sensors.sensor_id → sensor_calibration_id → camera_calibrations`. Distortion vector in OpenCV order `(k1,k2,p1,p2,k3)`. Right sensor has `master_sensor_id` = left sensor. For `cv2.stereoRectify` use `R = sensor_rotation` (as given, NOT transposed) and `T = -R @ sensor_location` (shape (3,1)). Baseline = |sensor_location| ≈ 0.0705 m.
 

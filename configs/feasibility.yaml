@@ -1,4 +1,4 @@
-data_root: data/raw/sealoc
+data_root: ../data/raw/sealoc
 sites: null
 size: 224
 frame: crop

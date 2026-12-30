@@ -19,7 +19,7 @@ from murkjepa.data.image_cache import _init_worker
 from murkjepa.data.sealoc import SealocDataset
 from .stereo import calib_for, load_stereo_index, stereo_depth
 
-DEFAULT_CACHE_ROOT = Path("data/cache/depth")
+DEFAULT_CACHE_ROOT = Path("../data/cache/depth")
 
 
 class _Pairs:

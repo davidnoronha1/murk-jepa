@@ -18,9 +18,9 @@ At severity 8, the pilot shows a larger penalty for lower resolution in raw dept
 The current evaluator sets the model input with module constant `HW` and returns predictions to the reference resolution. This read-only Python wrapper changes the in-process model input dimensions while keeping the native cache and evaluator code intact. Start with validation for decisions, use test for final reporting, and use the held-out cache glob with `--stride 500 --severities 0 4 8` to reproduce the four-visit quick coverage.
 
 ```bash
-cd murk-jepa
+# run from the repository root
 export PYTHONPATH=src
-export HF_HOME=data/cache/hf
+export HF_HOME=../data/cache/hf
 export HF_HUB_OFFLINE=1
 cache=../data/cache/depth
 for size in 192x256 240x320 288x384 336x448; do
