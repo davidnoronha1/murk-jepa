@@ -1,0 +1,10 @@
+// Static hosting for the browser demo in site/ (Cloudflare Workers assets).
+//   bunx wrangler deploy
+{
+  "name": "murk-jepa",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./site",
+    "not_found_handling": "404-page"
+  }
+}

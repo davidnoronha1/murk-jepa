@@ -9,6 +9,12 @@ The project asks two questions on real seafloor imagery from [SEALOC](https://se
 
 The answers are reported honestly below, including where the small models lose.
 
+**[Try the depth model in your browser →](https://murk-jepa.neswk.workers.dev)** Pick a held-out seafloor frame or upload your own, turn up the murk, and compare the student trained with murk against the same network trained on clear water. Both models run locally with ONNX Runtime Web, and nothing is uploaded.
+
+![Murk sweep on a held-out frame: input, student trained with murk, student trained without murk, stereo reference](docs/media/murk_sweep.gif)
+
+*One held-out frame as murk rises from clear (0) to extreme (8) and back. AbsRel is against stereo. [MP4](https://murk-jepa.neswk.workers.dev/media/murk_sweep.mp4)*
+
 ## What is in here
 
 - **Physically motivated murk renderer** (`src/murkjepa/degrade/`). Depth-dependent per-channel attenuation, backscatter, Gaussian forward scatter, marine-snow particles, artificial light fall-off, vignetting, exposure and white-balance errors. Nine severity levels (0 = clean, 6–8 = extreme), a held-out parameter range for extrapolation tests, a deterministic reference implementation and a batched GPU/torch version for training-time augmentation.
@@ -56,11 +62,46 @@ Training with the murk augmentation keeps the student stable as water degrades, 
 
 ![Murk-Depth demo panel on a held-out frame](reports/results/depth/demo_qdch0ftq/panel.png)
 
+#### Examples
+
+Held-out frames from four survey years at murk severity 6, rendered by [`scripts/build_demo_assets.py`](scripts/build_demo_assets.py). Colours run from red (near) to blue (far) over each row's stereo range plus a margin. Dark purple means the prediction lies beyond that range. In these rows the no-murk ablation reads murky water as distant seafloor.
+
+![Four held-out frames: clean, murky input, both students and stereo](docs/media/examples.jpg)
+
+The murk renderer at each severity, on the same frame:
+
+![The same frame rendered at murk severities 0 to 8](docs/media/severity_strip.jpg)
+
+90 consecutive frames from the 2010 survey, with murk ramping up over the clip ([MP4](https://murk-jepa.neswk.workers.dev/media/survey_clip.mp4)):
+
+![Survey clip with rising murk and both students' depth](docs/media/survey_clip.gif)
+
 Forward-looking transfer (FLSea fine-tune and a single global scale calibration) and the SAUVC competition-scene checks are written up in [`reports/results/depth/flsea_mixed/summary.md`](reports/results/depth/flsea_mixed/summary.md) and [`reports/results/depth/competition/summary.md`](reports/results/depth/competition/summary.md). An interactive point-cloud viewer is at [`reports/results/depth/demo_qdch0ftq/index.html`](reports/results/depth/demo_qdch0ftq/index.html).
+
+### Online demo
+
+[![Screenshot of the browser demo](docs/media/demo_site.jpg)](https://murk-jepa.neswk.workers.dev)
+
+The [demo](https://murk-jepa.neswk.workers.dev) is the static site in [`site/`](site/), served by Cloudflare Workers ([`wrangler.jsonc`](wrangler.jsonc)). It contains:
+
+- both 3.6M-parameter students exported to ONNX by [`scripts/export_onnx.py`](scripts/export_onnx.py), with ImageNet normalisation and `exp()` inside the graph. They run on WebGPU when available, otherwise WASM, at about 0.4 s per model per frame with single-threaded WASM on a desktop CPU;
+- a JavaScript port of the murk renderer ([`site/murk.js`](site/murk.js)). Its water physics matches the Python reference to within 2×10⁻⁷. The marine snow uses its own random generator;
+- 13 held-out SEALOC frames with stereo and fused depth (uint16, millimetres) for live AbsRel, a severity sweep chart and a 3D point cloud.
+
+To rebuild and deploy it:
+
+```bash
+PYTHONPATH=src .venv/bin/python scripts/export_onnx.py runs/depth/train_base/best.pt site/models/murk-trained.onnx
+PYTHONPATH=src .venv/bin/python scripts/export_onnx.py runs/depth/train_nomurk/best.pt site/models/no-murk.onnx
+PYTHONPATH=src .venv/bin/python scripts/build_demo_assets.py extract --cache-root ../data/cache/depth --out demo_bundle.npz
+PYTHONPATH=src .venv/bin/python scripts/build_demo_assets.py build demo_bundle.npz
+python -m http.server -d site 8000   # local preview
+bunx wrangler deploy
+```
 
 ## Tech stack
 
-Python 3.10–3.12, PyTorch, timm (DINOv2), Hugging Face Transformers (Depth Anything V2), FAISS, OpenCV (SGBM stereo), scikit-learn, fvcore, pandas, matplotlib, TensorBoard, pytest.
+Python 3.10–3.12, PyTorch, ONNX / ONNX Runtime Web, three.js, Cloudflare Workers (demo hosting), timm (DINOv2), Hugging Face Transformers (Depth Anything V2), FAISS, OpenCV (SGBM stereo), scikit-learn, fvcore, pandas, matplotlib, TensorBoard, pytest.
 
 ## Project structure
 
@@ -76,6 +117,8 @@ src/murkjepa/
   depth/              stereo depth, caches, teacher, losses, metrics, point clouds
 tests/                pytest suite (runs on CPU with synthetic data and small fixtures)
 reports/              tracked result summaries, plots and follow-up write-ups
+site/                 browser demo (ONNX models, JS murk renderer, sample frames, videos)
+docs/media/           README renders and GIFs
 INTERFACES.md         module contracts
 ```
 
@@ -114,4 +157,5 @@ Depth pipeline commands (stereo cache, teacher cache, training, evaluation) and 
 
 - SEALOC: CC BY 4.0. FLSea-VI and SAUVC are downloaded from their public releases by the scripts in `scripts/`; check their own terms.
 - Depth Anything V2 Small (Apache-2.0) and DINOv2 weights are fetched from Hugging Face / timm at runtime.
-- No licence file is included in this repository yet.
+- Code and the exported model weights are MIT-licensed ([`LICENSE`](LICENSE)). The sample frames under `site/samples/` and the renders under `docs/media/` are derived from SEALOC (CC BY 4.0).
+- ONNX Runtime Web and three.js (both MIT) are loaded from jsDelivr by the demo page. Full attributions are in [`CREDITS.md`](CREDITS.md).

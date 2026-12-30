@@ -20,3 +20,8 @@ data/
 
 # small result summaries are tracked (scripts/sync_reports.sh)
 !reports/**/*.png
+
+# demo site and README media
+!site/**/*.jpg
+!docs/media/*.jpg
+.wrangler/

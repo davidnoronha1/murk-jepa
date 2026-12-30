@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Murk-Depth: monocular depth in murky water, in your browser</title>
+<meta name="description" content="Run a 3.6M-parameter underwater depth network in the browser, add synthetic murk, and compare it with an ablation trained on clear water.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%2323465a'/><path d='M6 20q5-5 10 0t10 0' stroke='%237fd3e6' stroke-width='3' fill='none'/></svg>">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Murk-Depth</h1>
+    <p class="lede">A 3.6M-parameter monocular depth network for underwater robots, running in your browser with ONNX Runtime Web.
+      Make the water murkier and watch the student trained with synthetic murk hold up while the same network trained on clear water falls apart.</p>
+    <nav><a href="https://github.com/davidnoronha1/murk-jepa">Code on GitHub</a> · <a href="#videos">Videos</a> · <a href="#about">How it works</a></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" id="demo">
+    <div class="controls">
+      <div class="group">
+        <span class="label">Held-out SEALOC frames <small>(site qdch0ftq, never seen in training)</small></span>
+        <div id="thumbs" class="thumbs" role="listbox" aria-label="Sample frames"></div>
+      </div>
+      <div class="row">
+        <label class="upload">Or use your own image <input type="file" id="upload" accept="image/*"></label>
+        <span id="status" class="status" aria-live="polite">Loading models…</span>
+      </div>
+      <div class="row sliders">
+        <label for="severity" class="label">Murk severity <output id="sevOut">4</output> / 8</label>
+        <input type="range" id="severity" min="0" max="8" step="1" value="4">
+        <div class="ticks"><span>clear</span><span>training range</span><span>extreme</span></div>
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="heldOut"> Held-out water (stronger attenuation than any training sample)</label>
+        <button id="reroll" type="button">New water sample</button>
+        <button id="sweep" type="button">Sweep severities 0–8</button>
+      </div>
+    </div>
+
+    <div class="panels">
+      <figure><canvas id="cInput" width="448" height="336"></canvas><figcaption><b>Input</b> <span id="inCap">murky view the model sees</span></figcaption></figure>
+      <figure><canvas id="cMurk" width="448" height="336"></canvas><figcaption><b>Trained with murk</b> <span id="mCap"></span></figcaption></figure>
+      <figure><canvas id="cNo" width="448" height="336"></canvas><figcaption><b>Trained without murk</b> <span id="nCap"></span></figcaption></figure>
+      <figure id="refFig"><canvas id="cRef" width="448" height="336"></canvas><figcaption><b>Stereo reference</b> <span id="rCap"></span></figcaption></figure>
+    </div>
+    <div class="legend"><span>near</span><div class="bar" id="bar"></div><span>far</span> <span id="range" class="muted"></span></div>
+    <p id="uploadNote" class="note" hidden>Your image never leaves the browser. The network was trained on downward-looking seafloor imagery from one stereo rig at about 2 m altitude,
+      so on other scenes the depth is only a rough guess and there is no reference to score it against. Without a depth map the renderer assumes a constant 3 m water path.</p>
+
+    <div id="sweepBox" class="sweep" hidden>
+      <h3>AbsRel against stereo on this frame, by severity (lower is better)</h3>
+      <svg id="sweepChart" viewBox="0 0 640 260" role="img" aria-label="AbsRel by murk severity for both models"></svg>
+    </div>
+
+    <div class="cloud">
+      <div class="row"><h3>3D point cloud</h3>
+        <label>Show <select id="cloudChoice"><option value="murk">Trained with murk</option><option value="no">Trained without murk</option><option value="ref">Stereo reference</option></select></label>
+        <label>Colour <select id="cloudColor"><option value="clean">clean image</option><option value="input">murky input</option></select></label>
+        <small class="muted">Drag to orbit · scroll to zoom · right-drag to pan</small></div>
+      <div id="cloudView" class="cloudView"></div>
+    </div>
+  </section>
+
+  <section id="videos">
+    <h2>Videos</h2>
+    <figure class="video"><video src="media/murk_sweep.mp4" controls muted loop playsinline autoplay preload="metadata"></video>
+      <figcaption>One held-out frame as murk goes from clear (0) to extreme (8) and back. AbsRel is against the stereo reference.</figcaption></figure>
+    <figure class="video"><video src="media/survey_clip.mp4" controls muted loop playsinline preload="metadata"></video>
+      <figcaption>90 consecutive frames from a held-out 2010 survey with murk ramping up. The reference here is the stereo depth densified with the aligned teacher (the training target).</figcaption></figure>
+  </section>
+
+  <section id="about" class="about">
+    <h2>How it works</h2>
+    <ul>
+      <li><b>Student.</b> A small residual CNN encoder with a light U-Net/FPN decoder predicts metric log-depth at 448×336. It has 3.6M parameters and costs about 4.9 GFLOPs per image, compared with 53.6 GFLOPs for its teacher, Depth Anything V2 Small.</li>
+      <li><b>Supervision.</b> SGBM stereo depth from the SEALOC rig, densified with the teacher's depth after per-frame metric alignment, with SILog and gradient-matching losses.</li>
+      <li><b>Murk.</b> During training every image is degraded by a physically based renderer: depth-dependent per-channel attenuation, backscatter, forward-scatter blur, marine snow, lamp fall-off, vignetting and exposure. This page runs a JavaScript port of that renderer. The water physics matches the Python reference to within 2×10⁻⁷, but the marine-snow particles use a different random generator.</li>
+      <li><b>Ablation.</b> "Trained without murk" is the same architecture and data with the augmentation turned off.</li>
+    </ul>
+    <table>
+      <caption>886 held-out frames, raw AbsRel against stereo (lower is better)</caption>
+      <thead><tr><th>Model</th><th>Sev. 0</th><th>Sev. 4</th><th>Sev. 8</th></tr></thead>
+      <tbody>
+        <tr><td>Student trained with murk</td><td>0.081</td><td>0.094</td><td>0.059</td></tr>
+        <tr><td>Student trained without murk</td><td>0.077</td><td>0.173</td><td>0.175</td></tr>
+        <tr><td>Altitude plane baseline (uses DVL altitude)</td><td>0.075</td><td>0.075</td><td>0.075</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">On these mostly flat, downward-looking scenes, a plane at the measured altitude is a strong baseline. The full results, including place recognition, are in the <a href="https://github.com/davidnoronha1/murk-jepa#results">README</a>.</p>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>Imagery and stereo depth come from <a href="https://sealoc.github.io/sealoc/">SEALOC</a> (CC BY 4.0, DOI 10.11582/2026.QRO1LF3Z) and are shown resized, with derived depth maps.
+    Inference uses <a href="https://onnxruntime.ai/">ONNX Runtime Web</a> (MIT) and the 3D view uses <a href="https://threejs.org/">three.js</a> (MIT), both loaded from jsDelivr. The depth colours use the Turbo colormap (Apache-2.0). See <a href="https://github.com/davidnoronha1/murk-jepa/blob/main/CREDITS.md">CREDITS.md</a>.
+    Code and model weights are MIT-licensed.</p>
+</footer>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
