@@ -13,7 +13,7 @@ The answers are reported honestly below, including where the small models lose.
 
 ![Murk sweep on a held-out frame: input, student trained with murk, student trained without murk, stereo reference](docs/media/murk_sweep.gif)
 
-*One held-out frame as murk rises from clear (0) to extreme (8) and back. AbsRel is against stereo. [MP4](https://murk-jepa.neswk.workers.dev/media/murk_sweep.mp4)*
+*One held-out frame as murk rises from clear (0) to extreme (8) and back. Columns: murky input, student trained with murk, the same network trained without murk, stereo reference. Colour is depth: red is near, blue is far (the range is printed on the stereo tile). AbsRel (defined below) is against stereo; lower is better. [MP4](https://murk-jepa.neswk.workers.dev/media/murk_sweep.mp4)*
 
 ## What is in here
 
@@ -29,9 +29,20 @@ Module contracts (shapes, units, conventions) are documented in [`INTERFACES.md`
 
 All numbers below are copied from the tracked summaries in [`reports/`](reports/); see those files for per-pair tables, configs and caveats.
 
+**Reading the numbers.** Murk severity runs from 0 (clear water) to 8. Severities 6–8 are "extreme" and are shaded grey in every plot.
+
+| Metric | Meaning | Better |
+|---|---|---|
+| Recall@1 (%) | share of murky query images whose nearest database image is a true revisit of the same place | higher |
+| Retained at sev. 8 | Recall@1 at severity 8 divided by Recall@1 on clear water: how much of its clean accuracy a method keeps | higher |
+| AbsRel | mean of \|predicted − true depth\| / true depth over valid stereo pixels, so 0.05 means 5 % off on average | lower |
+| δ < 1.25 | share of pixels whose prediction is within a factor of 1.25 of the true depth | higher |
+| Relief RMSE (mm) | error after removing the best-fit seafloor plane from both prediction and stereo, so it scores only the bumps (coral, rocks) and not the overall distance | lower |
+| Relief correlation | correlation between predicted and true plane-removed relief; 0 means the bumps aren't captured at all (a flat plane always scores 0) | higher |
+
 ### Place recognition under murk
 
-Held-out SEALOC site `qdch0ftq`, clean database, murky queries, macro recall@1 (%) over chronological visit pairs at footprint IoU ≥ 0.1. Source: [`reports/results/report/summary.md`](reports/results/report/summary.md).
+Held-out SEALOC site `qdch0ftq`, clean database, murky queries, macro recall@1 (%) over chronological visit pairs at footprint IoU ≥ 0.1 (higher is better). Source: [`reports/results/report/summary.md`](reports/results/report/summary.md).
 
 | Method | Params (M) | Sev. 0 | Sev. 4 | Sev. 8 | Retained at sev. 8 |
 |---|---:|---:|---:|---:|---:|
@@ -46,11 +57,13 @@ Held-out SEALOC site `qdch0ftq`, clean database, murky queries, macro recall@1 (
 
 ![Recall@1 versus murk severity for all methods](reports/results/report/murk_all_methods.png)
 
+*Recall@1 (higher is better) as only the query images get murkier; the database stays clear. "Held-out site 1" in the title is `qdch0ftq`. Orange and blue are the frozen foundation models (AnyLoc, and DINOv2 at two input resolutions, dashed = 160 px). Solid green and purple are the 3M students distilled from DINOv2. The pale dotted and dashed lines near the bottom are the 3M self-supervised encoders. The grey band marks the extreme severities 6–8. The big models start far higher but fall steeply. The small ones start low and stay flat, which is why their "retained" column looks good.*
+
 Takeaways: on this benchmark, self-supervised 3M encoders trained from scratch are far below frozen foundation models in absolute recall, and cross-condition JEPA did not beat compute-matched InfoNCE. Distillation from a clean-view DINOv2 teacher roughly triples the small model's clean recall. A 448 px follow-up plan is in [`reports/followups/place-recognition-448.md`](reports/followups/place-recognition-448.md).
 
 ### Murk-Depth on held-out SEALOC frames
 
-886 frames from the four held-out `qdch0ftq` visits, stereo ground truth, raw (unaligned) AbsRel, lower is better. Source: [`reports/results/depth/test_qdch0ftq/results.csv`](reports/results/depth/test_qdch0ftq/results.csv).
+886 frames from the four held-out `qdch0ftq` visits, stereo ground truth, raw (unaligned) AbsRel, lower is better. "Raw" means the predicted metric depth is scored as-is, with no per-image rescaling to match stereo. Source: [`reports/results/depth/test_qdch0ftq/results.csv`](reports/results/depth/test_qdch0ftq/results.csv).
 
 | Model | Sev. 0 | Sev. 4 | Sev. 8 |
 |---|---:|---:|---:|
@@ -60,11 +73,15 @@ Takeaways: on this benchmark, self-supervised 3M encoders trained from scratch a
 
 Training with the murk augmentation keeps the student stable as water degrades, while the no-murk ablation more than doubles its error. On these mostly flat, downward-looking scenes a plane at the measured altitude is a strong baseline. With per-image affine alignment the teacher (Depth Anything V2 Small, 24.8M params) still leads (AbsRel 0.033 vs 0.042 at severity 0). The student runs at about 4.9 GFLOPs versus 53.6 for the teacher ([`cost.csv`](reports/results/depth/test_qdch0ftq/cost.csv)).
 
+The murk-trained student's error at severity 8 is lower than on clear water. The same dip shows in the severity plots in [`reports/results/depth/test_qdch0ftq/`](reports/results/depth/test_qdch0ftq/), which explains every depth plot.
+
 ![Murk-Depth demo panel on a held-out frame](reports/results/depth/demo_qdch0ftq/panel.png)
+
+*One held-out frame: clean image, the severity-6 input the models see, stereo reference, teacher and student. The colour bar is depth in metres. **In this panel blue is near and red is far**, the opposite of the renders below. "Oracle affine" means the teacher's relative depth was rescaled per image to best fit stereo, a help the student does not get. AbsRel: lower is better.*
 
 #### Examples
 
-Held-out frames from four survey years at murk severity 6, rendered by [`scripts/build_demo_assets.py`](scripts/build_demo_assets.py). Colours run from red (near) to blue (far) over each row's stereo range plus a margin. Dark purple means the prediction lies beyond that range. In these rows the no-murk ablation reads murky water as distant seafloor.
+Held-out frames from four survey years at murk severity 6, rendered by [`scripts/build_demo_assets.py`](scripts/build_demo_assets.py). Colours run from red (near) to blue (far) over each row's stereo range plus a margin (printed on the stereo tile). Dark purple means the prediction lies beyond that range. Black in the stereo column means no valid stereo match. The AbsRel under each student is for that frame; lower is better. In these rows the no-murk ablation reads murky water as distant seafloor.
 
 ![Four held-out frames: clean, murky input, both students and stereo](docs/media/examples.jpg)
 
@@ -72,11 +89,11 @@ The murk renderer at each severity, on the same frame:
 
 ![The same frame rendered at murk severities 0 to 8](docs/media/severity_strip.jpg)
 
-90 consecutive frames from the 2010 survey, with murk ramping up over the clip ([MP4](https://murk-jepa.neswk.workers.dev/media/survey_clip.mp4)):
+90 consecutive frames from the 2010 survey, with murk ramping up over the clip. Here the reference and AbsRel use fused depth (stereo where valid, filled with the aligned teacher elsewhere), not stereo alone ([MP4](https://murk-jepa.neswk.workers.dev/media/survey_clip.mp4)):
 
 ![Survey clip with rising murk and both students' depth](docs/media/survey_clip.gif)
 
-Forward-looking transfer (FLSea fine-tune and a single global scale calibration) and the SAUVC competition-scene checks are written up in [`reports/results/depth/flsea_mixed/summary.md`](reports/results/depth/flsea_mixed/summary.md) and [`reports/results/depth/competition/summary.md`](reports/results/depth/competition/summary.md). An interactive point-cloud viewer is at [`reports/results/depth/demo_qdch0ftq/index.html`](reports/results/depth/demo_qdch0ftq/index.html).
+Forward-looking transfer (FLSea fine-tune and a single global scale calibration) and the SAUVC competition-scene checks are written up in [`reports/results/depth/flsea_mixed/summary.md`](reports/results/depth/flsea_mixed/summary.md) and [`reports/results/depth/competition/summary.md`](reports/results/depth/competition/summary.md). The [live demo](https://murk-jepa.neswk.workers.dev) has a 3D point cloud. An offline point-cloud viewer of the student and stereo clouds is in [`reports/results/depth/demo_qdch0ftq/index.html`](reports/results/depth/demo_qdch0ftq/index.html); GitHub only shows its source, so download it and open it in a browser.
 
 ### Online demo
 
